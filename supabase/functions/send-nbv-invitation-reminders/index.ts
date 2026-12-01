@@ -771,7 +771,7 @@ function buildDirectInvitationSubject(invitation: NonNullable<RequestPayload["di
   const title = cleanText(invitation.title || "Turnier");
   const date = formatShortGermanDate(cleanText(invitation.eventDate || ""));
   const updatePrefix = invitation.isUpdate === true ? "UPDATE: " : "";
-  return `${invitation.isCancelled === true ? "ABSAGE: " : updatePrefix}NBV-Einladung: ${title}${date && date !== "-" ? ` – ${date}` : ""}`;
+  return `${invitation.isCancelled === true ? "ABSAGE: " : `${updatePrefix}NBV-Einladung: `}${title}${date && date !== "-" ? ` – ${date}` : ""}`;
 }
 
 function buildDirectPdfFilename(invitation: NonNullable<RequestPayload["directInvitation"]>) {
