@@ -77,6 +77,7 @@ type RequestPayload = {
     location?: string;
     link?: string;
     isUpdate?: boolean;
+    isCancelled?: boolean;
     extraNotes?: string;
     pdfFilename?: string;
     pdfBase64?: string;
@@ -770,7 +771,7 @@ function buildDirectInvitationSubject(invitation: NonNullable<RequestPayload["di
   const title = cleanText(invitation.title || "Turnier");
   const date = formatShortGermanDate(cleanText(invitation.eventDate || ""));
   const updatePrefix = invitation.isUpdate === true ? "UPDATE: " : "";
-  return `${updatePrefix}NBV-Einladung: ${title}${date && date !== "-" ? ` – ${date}` : ""}`;
+  return `${invitation.isCancelled === true ? "ABSAGE: " : updatePrefix}NBV-Einladung: ${title}${date && date !== "-" ? ` – ${date}` : ""}`;
 }
 
 function buildDirectPdfFilename(invitation: NonNullable<RequestPayload["directInvitation"]>) {
@@ -824,7 +825,9 @@ function buildDirectInvitationHtml(
   const detailsLink = reminder.link
     ? `<p><a href="${reminder.link}">Turnier in Club Cloud öffnen</a></p>`
     : "";
-  const introduction = invitation.isUpdate === true
+  const introduction = invitation.isCancelled === true
+    ? "Das folgende Turnier wird abgesagt. Ein neuer Termin wird später bekannt gegeben."
+    : invitation.isUpdate === true
     ? "Im Anhang befindet sich die aktualisierte Einladung zum folgenden Turnier:"
     : "Im Anhang befindet sich die Einladung zum folgenden Turnier:";
   const extraNotes = cleanText(invitation.extraNotes || "");
@@ -834,7 +837,7 @@ function buildDirectInvitationHtml(
       <p>${introduction}</p>
       <p>
         <strong>${cleanText(reminder.title)}</strong><br>
-        Termin: ${formatGermanDate(reminder.event_date)}<br>
+        ${invitation.isCancelled === true ? "Bisheriger Termin" : "Termin"}: ${formatGermanDate(reminder.event_date)}<br>
         ${reminder.location ? `Ort: ${cleanText(reminder.location)}<br>` : ""}
         ${extraNotes ? `Zusatzhinweis: ${extraNotes}<br>` : ""}
       </p>
@@ -889,8 +892,8 @@ Deno.serve(async (request) => {
     const currentBerlinTime = berlinTimeHHmm();
     const configuredLimit = clampInteger(settings.invitation_auto_send_limit, 10, 1, 25);
     const limit = requestedReminderId || isTestEmail ? 1 : configuredLimit;
-    const isAutomaticRun = !dryRun && !requestedReminderId && !isTestEmail && !directInvitation?.pdfBase64;
-    if (!dryRun && !requestedReminderId && !isTestEmail && !directInvitation?.pdfBase64 && !autoSendEnabled) {
+    const isAutomaticRun = !dryRun && !requestedReminderId && !isTestEmail && !(directInvitation?.pdfBase64 || directInvitation?.isCancelled === true);
+    if (!dryRun && !requestedReminderId && !isTestEmail && !(directInvitation?.pdfBase64 || directInvitation?.isCancelled === true) && !autoSendEnabled) {
       return jsonResponse({
         ok: true,
         skipped: true,
@@ -934,7 +937,7 @@ Deno.serve(async (request) => {
     }
 
     let syncResult: Record<string, unknown> | null = null;
-    if (!requestedReminderId && !directInvitation?.pdfBase64 && (dryRun || isTestEmail || autoSendEnabled)) {
+    if (!requestedReminderId && !(directInvitation?.pdfBase64 || directInvitation?.isCancelled === true) && (dryRun || isTestEmail || autoSendEnabled)) {
       syncResult = await syncAutoRemindersFromCalendar(supabaseUrl, serviceRoleKey, adminClient, settings, autoSendDaysBefore);
     }
 
@@ -965,7 +968,7 @@ Deno.serve(async (request) => {
       return jsonResponse({ ok: true, skipped: true, reason: "no-recipients" });
     }
 
-    if (directInvitation?.pdfBase64) {
+    if (directInvitation && (directInvitation.pdfBase64 || directInvitation.isCancelled === true)) {
       const mailFrom = Deno.env.get("INVITATION_EMAIL_FROM") || Deno.env.get("INVITATION_SMTP_USER") || Deno.env.get("RESULT_EMAIL_FROM") || Deno.env.get("SMTP_USER");
       if (!mailFrom) throw new Error("Fehlendes Secret: INVITATION_EMAIL_FROM, INVITATION_SMTP_USER, RESULT_EMAIL_FROM oder SMTP_USER.");
       const transporter = buildTransport();
@@ -997,7 +1000,7 @@ Deno.serve(async (request) => {
             link: reminder.link,
             message_text: reminder.message_text,
             status: "open",
-            result_invitation_snapshot: directInvitation.resultInvitation || null,
+            result_invitation_snapshot: directInvitation.isCancelled === true ? null : directInvitation.resultInvitation || null,
             result_sync_outcome: null,
             updated_at: new Date().toISOString(),
           });
@@ -1010,7 +1013,7 @@ Deno.serve(async (request) => {
         bcc: effectiveBccEmails.length ? effectiveBccEmails : undefined,
         subject,
         html: buildDirectInvitationHtml(reminder, directInvitation),
-        attachments: [{
+        attachments: directInvitation.isCancelled === true ? [] : [{
           filename: buildDirectPdfFilename(directInvitation),
           content: directInvitation.pdfBase64,
           encoding: "base64",

@@ -1469,6 +1469,10 @@
                         <input id="invitationEditorEmailUpdate" type="checkbox" style="width:auto;min-height:0;" onchange="updateInvitationDraftField('emailUpdate', this.checked)">
                         <span>Als Update versenden – Betreff beginnt mit „UPDATE:“</span>
                     </label>
+                    <label class="field-title" style="display:flex;align-items:center;gap:8px;">
+                        <input id="invitationEditorCancelled" type="checkbox" style="width:auto;min-height:0;" onchange="updateInvitationDraftField('cancelled', this.checked)">
+                        <span>Turnier absagen – Versand ohne PDF. Ein neuer Termin wird später bekannt gegeben.</span>
+                    </label>
                     <div id="invitationEditorRecipientSummary" class="modal-message">Empfänger werden geladen...</div>
                     <div class="editor-grid" style="margin-top:10px;">
                         <div>
@@ -1479,7 +1483,7 @@
                     <div class="button-row" style="margin-top:10px;">
                         <button id="invitationEditorTestEmailButton" class="btn btn-secondary" type="button" onclick="sendInvitationTestEmailFromEditor()">Testmail senden</button>
                     </div>
-                    <div class="admin-settings-meta">Die Testmail verwendet exakt dieselbe PDF und denselben E-Mail-Inhalt wie der spätere Einladungsversand. Empfänger- und Versandstatus bleiben unverändert.</div>
+                    <div class="admin-settings-meta">Die Testmail verwendet denselben E-Mail-Inhalt und Anhang wie der spätere Versand. Absagen werden ohne PDF verschickt. Empfänger- und Versandstatus bleiben unverändert.</div>
                 </div>
             </div>
             <div class="button-row">
@@ -4944,6 +4948,7 @@
             });
             const emailUpdateInput = document.getElementById("invitationEditorEmailUpdate");
             if (emailUpdateInput) emailUpdateInput.checked = currentInvitationDraft.emailUpdate === true;
+            document.getElementById("invitationEditorCancelled").checked = currentInvitationDraft.cancelled === true;
             const isVorgabepokal = isVorgabepokalInvitation(currentInvitationDraft);
             const pointsLabel = document.getElementById("invitationEditorPlayingTargetPointsLabel");
             const pointsInput = document.getElementById("invitationEditorPlayingTargetPoints");
@@ -5591,7 +5596,7 @@
         async function sendInvitationPdfFromEditor() {
             if (!isCalendarAdmin || !supportsInvitationSending || !currentInvitationDraft) return;
             const targetValidation = getInvitationPlayingTargetValidation(currentInvitationDraft);
-            if (!targetValidation.valid) {
+            if (currentInvitationDraft.cancelled !== true && !targetValidation.valid) {
                 setModalMessage("invitationEditorMessage", `${targetValidation.message} Erst danach kann die Einladung versendet werden.`, "error");
                 const targetInput = document.getElementById(targetValidation.inputId);
                 if (targetInput) targetInput.focus();
@@ -5603,17 +5608,17 @@
                 return;
             }
 
-            setModalMessage("invitationEditorMessage", "Einladung wird als PDF erstellt und per E-Mail versendet...", "ok");
+            setModalMessage("invitationEditorMessage", currentInvitationDraft.cancelled === true ? "Absage wird ohne PDF per E-Mail versendet..." : "Einladung wird als PDF erstellt und per E-Mail versendet...", "ok");
             try {
                 const invitation = cloneInvitationDraft(currentInvitationDraft);
-                await persistInvitationForResults(invitation);
+                if (invitation.cancelled !== true) await persistInvitationForResults(invitation);
                 const directInvitation = await buildDirectInvitationPayload(invitation);
                 const { data, error } = await supabaseClient.functions.invoke("send-nbv-invitation-reminders", {
                     body: { directInvitation }
                 });
                 if (error) throw error;
                 if (!data?.ok) throw new Error(data?.error || "Die Einladung konnte nicht versendet werden.");
-                const sendLabel = invitation.emailUpdate === true ? "Update-Einladung" : "Einladung";
+                const sendLabel = invitation.cancelled === true ? "Absage" : invitation.emailUpdate === true ? "Update-Einladung" : "Einladung";
                 setModalMessage("invitationEditorMessage", `${sendLabel} wurde an ${data.recipientCount || recipientStats.activeCount} Empfänger versendet.`, "ok");
                 const resultOutcome=await readInvitationResultOutcome(directInvitation.id);
                 await renderInvitationResultEntry(currentInvitationDraft);
@@ -5628,9 +5633,9 @@
         }
 
         async function buildDirectInvitationPayload(invitation) {
-            const doc = await buildInvitationPdfDocument(invitation);
-            const pdfBase64 = String(doc.output("datauristring") || "").split(",")[1] || "";
-            if (!pdfBase64) throw new Error("PDF konnte nicht für den Versand vorbereitet werden.");
+            const doc = invitation.cancelled === true ? null : await buildInvitationPdfDocument(invitation);
+            const pdfBase64 = doc ? String(doc.output("datauristring") || "").split(",")[1] || "" : "";
+            if (invitation.cancelled !== true && !pdfBase64) throw new Error("PDF konnte nicht für den Versand vorbereitet werden.");
             return {
                 id: `direct-invitation-${String(invitation.eventId || invitation.title || Date.now()).replace(/[^a-zA-Z0-9_-]+/g, "-")}-${Date.now()}`,
                 eventId: String(invitation.eventId || ""),
@@ -5639,8 +5644,9 @@
                 location: invitation.locationName || "",
                 link: invitation.sourceUrl || invitation.link || "",
                 isUpdate: invitation.emailUpdate === true,
+                isCancelled: invitation.cancelled === true,
                 extraNotes: invitation.extraNotes || "",
-                resultInvitation: invitation,
+                resultInvitation: invitation.cancelled === true ? null : invitation,
                 pdfFilename: getInvitationPdfFilename(invitation),
                 pdfBase64
             };
@@ -5652,7 +5658,7 @@
             const button = document.getElementById("invitationEditorTestEmailButton");
             const testEmail = String(input?.value || "").trim().toLowerCase();
             const targetValidation = getInvitationPlayingTargetValidation(currentInvitationDraft);
-            if (!targetValidation.valid) {
+            if (currentInvitationDraft.cancelled !== true && !targetValidation.valid) {
                 setModalMessage("invitationEditorMessage", `${targetValidation.message} Erst danach kann die Testmail erstellt werden.`, "error");
                 const targetInput = document.getElementById(targetValidation.inputId);
                 if (targetInput) targetInput.focus();
@@ -5665,7 +5671,7 @@
             }
 
             if (button) button.disabled = true;
-            setModalMessage("invitationEditorMessage", "Testmail wird mit der späteren Versand-PDF erstellt...", "ok");
+            setModalMessage("invitationEditorMessage", currentInvitationDraft.cancelled === true ? "Absage-Testmail wird ohne PDF erstellt..." : "Testmail wird mit der späteren Versand-PDF erstellt...", "ok");
             try {
                 const invitation = cloneInvitationDraft(currentInvitationDraft);
                 const directInvitation = await buildDirectInvitationPayload(invitation);
@@ -5674,7 +5680,7 @@
                 });
                 if (error) throw error;
                 if (!data?.ok) throw new Error(data?.error || "Testmail konnte nicht gesendet werden.");
-                setModalMessage("invitationEditorMessage", `Testmail wurde ausschließlich an ${testEmail} gesendet. Die PDF ist identisch mit dem späteren Versand.`, "ok");
+                setModalMessage("invitationEditorMessage", `Testmail wurde ausschließlich an ${testEmail} gesendet. ${invitation.cancelled === true ? "Die Absage wird ohne PDF versendet." : "Die PDF ist identisch mit dem späteren Versand."}`, "ok");
             } catch (error) {
                 console.warn("Einladungs-Testmail konnte nicht gesendet werden:", error);
                 setModalMessage("invitationEditorMessage", `Testmail konnte nicht gesendet werden: ${getErrorMessage(error, "Unbekannter Fehler")}`, "error");
