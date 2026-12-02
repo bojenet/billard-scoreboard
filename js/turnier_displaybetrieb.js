@@ -30,7 +30,7 @@
             const event = await rpc('get_t15_result_event', {p_id:eventId});
             if(event.can_delete !== true) throw new Error('Nur Administratoren dürfen den Displaybetrieb verwalten.');
             $('eventTitle').textContent = event.title;
-            $('eventMeta').textContent = [event.event_date, event.snapshot.locationName, event.snapshot.discipline, `${event.snapshot.selectedModeCode} · ${event.snapshot.participants.length} Spieler`, `Ziel ${event.snapshot.playingTargetPoints} / ${event.snapshot.playingTargetInnings} Aufnahmen`].filter(Boolean).join(' · ');
+            $('eventMeta').textContent = [event.event_date, event.snapshot.locationName, event.snapshot.discipline, `${event.snapshot.selectedModeCode} · ${event.snapshot.participants.length} Spieler`, ResultScoring.isVorgabepokal(event.snapshot) ? `Persönliche Ballvorgaben · Prozentwertung / ${event.snapshot.playingTargetInnings} Aufnahmen` : `Ziel ${event.snapshot.playingTargetPoints} / ${event.snapshot.playingTargetInnings} Aufnahmen`].filter(Boolean).join(' · ');
             $('tvLink').href = 'turnier_displaybetrieb.html?ansicht=tv&turnier=' + encodeURIComponent(eventId);
             $('manualEntryLink').href = 'turnier_ergebnisse.html?turnier=' + encodeURIComponent(eventId);
             $('automaticEvent').hidden = false;

@@ -48,7 +48,7 @@
         renderParticipantGroups();
         renderRemovalModes();
         $('eventTitle').textContent = event.title;
-        $('eventMeta').textContent = [event.event_date, event.snapshot.locationName, event.snapshot.discipline, `${event.snapshot.selectedModeCode} · ${event.snapshot.participants.length} Spieler`, `Ziel ${event.snapshot.playingTargetPoints} / ${event.snapshot.playingTargetInnings} Aufnahmen`].filter(Boolean).join(' · ');
+        $('eventMeta').textContent = [event.event_date, event.snapshot.locationName, event.snapshot.discipline, `${event.snapshot.selectedModeCode} · ${event.snapshot.participants.length} Spieler`, ResultScoring.isVorgabepokal(event.snapshot) ? `Persönliche Ballvorgaben · Prozentwertung / ${event.snapshot.playingTargetInnings} Aufnahmen` : `Ziel ${event.snapshot.playingTargetPoints} / ${event.snapshot.playingTargetInnings} Aufnahmen`].filter(Boolean).join(' · ');
         $('accessTab').hidden = !event.can_manage;
         $('deleteTournamentBtn').hidden=event.can_delete!==true;
         document.querySelector('[data-view="history"]').hidden=!event.can_manage;
@@ -208,11 +208,11 @@
         $('matchListHeading').textContent = view === 'final' ? 'Platzierung & Finale' : roundRobin() ? 'Jeder gegen jeden' : `Gruppe ${view}`;
         $('matchList').innerHTML = games.map((m,index) => {
             const r = event.results[m.key];
-            const winner = !r ? 0 : m.stage === 'final' && r.winner ? Number(r.winner) : r.score1 > r.score2 ? 1 : r.score2 > r.score1 ? 2 : 0;
+            const winner = r ? ResultScoring.winner(event.snapshot,m,r) : 0;
             const rows = [1,2].map(side => {
                 const won = winner === side;
                 const points = !r ? '—' : winner ? (won ? 2 : 0) : 1;
-                return `<span class="match-player${won ? ' winner' : ''}"><span class="match-player-name">${won ? `<strong>${esc(name(m[`seed${side}`]))}</strong>` : esc(name(m[`seed${side}`]))}${won ? '<span class="result-sr-only"> · Sieger</span>' : ''}</span><span class="match-number" aria-label="Partiepunkte">${points}</span><span class="match-number" aria-label="Bälle">${r?.[`score${side}`] ?? '—'}</span><span class="match-number" aria-label="Aufnahmen">${r?.[`innings${side}`] ?? '—'}</span><span class="match-number" aria-label="GD">${r ? gd(r[`score${side}`], r[`innings${side}`]) : '—'}</span><span class="match-number" aria-label="Höchstserie">${r?.[`high${side}`] ?? '—'}</span></span>`;
+                return `<span class="match-player${won ? ' winner' : ''}"><span class="match-player-name">${won ? `<strong>${esc(name(m[`seed${side}`]))}</strong>` : esc(name(m[`seed${side}`]))}${won ? '<span class="result-sr-only"> · Sieger</span>' : ''}${ResultScoring.isVorgabepokal(event.snapshot) ? ` · Vorgabe ${ResultScoring.playerTarget(event.snapshot,m[`seed${side}`])}${r ? ` · ${ResultScoring.percentage(event.snapshot,m[`seed${side}`],r[`score${side}`]).toFixed(1).replace('.',',')} %` : ''}` : ''}</span><span class="match-number" aria-label="Partiepunkte">${points}</span><span class="match-number" aria-label="Bälle">${r?.[`score${side}`] ?? '—'}</span><span class="match-number" aria-label="Aufnahmen">${r?.[`innings${side}`] ?? '—'}</span><span class="match-number" aria-label="GD">${r ? gd(r[`score${side}`], r[`innings${side}`]) : '—'}</span><span class="match-number" aria-label="Höchstserie">${r?.[`high${side}`] ?? '—'}</span></span>`;
             }).join('');
             return `<div class="match-item"><button class="match" type="button" data-key="${m.key}" aria-pressed="${selected === m.key}"><span class="match-meta"><span>${esc(m.label)}</span><span class="${r ? 'saved' : ''}">${r ? 'Erfasst' : m.ready ? 'Offen' : 'Paarung offen'}</span></span><span class="match-player-head" aria-hidden="true"><span>Spieler</span><abbr title="Partiepunkte">PP</abbr><span>Bälle</span><abbr title="Aufnahmen">Aufn.</abbr><abbr title="Generaldurchschnitt">GD</abbr><abbr title="Höchstserie">HS</abbr></span>${rows}</button>${sortingMatches ? `<div class="match-order-controls"><button type="button" data-move-key="${m.key}" data-direction="-1" aria-label="${esc(m.label)} nach oben"${index===0 || busy ? ' disabled' : ''}>↑</button><button type="button" data-move-key="${m.key}" data-direction="1" aria-label="${esc(m.label)} nach unten"${index===games.length-1 || busy ? ' disabled' : ''}>↓</button></div>` : ''}</div>`;
         }).join('');
@@ -245,7 +245,7 @@
         if (!match.ready) return;
         $('playerInputs').innerHTML = [1,2].map(side => {
             const p = player(match[`seed${side}`]);
-            return `<div class="player-input"><div class="player-name">${esc(formatPlayerName(p.name))}</div><div class="fields">${[['score','Bälle',0],['innings','Aufnahmen',1],['high','HS',0]].map(([key,label,min]) => `<label for="${key}${side}">${label}<input id="${key}${side}" type="number" inputmode="numeric" min="${min}" step="1" required value="${result?.[key + side] ?? ''}" ${event.status === 'completed' ? 'disabled' : ''}></label>`).join('')}</div></div>`;
+            return `<div class="player-input"><div class="player-name">${esc(formatPlayerName(p.name))}${ResultScoring.isVorgabepokal(event.snapshot) ? ` · Ballvorgabe ${ResultScoring.playerTarget(event.snapshot,p.seed)}` : ''}</div><div class="fields">${[['score','Bälle',0],['innings','Aufnahmen',1],['high','HS',0]].map(([key,label,min]) => `<label for="${key}${side}">${label}<input id="${key}${side}" type="number" inputmode="numeric" min="${min}" step="1" required value="${result?.[key + side] ?? ''}" ${event.status === 'completed' ? 'disabled' : ''}></label>`).join('')}</div></div>`;
         }).join('');
         $('winnerSelect').innerHTML = '<option value="">Sieger nach Entscheid wählen</option>' + [1,2].map(side => `<option value="${side}">${esc(name(match[`seed${side}`]))}</option>`).join('');
         $('winnerSelect').value = result?.winner || '';
@@ -257,7 +257,8 @@
     function updateWinnerSelection() {
         if ($('resultForm').hidden) return;
         const match = event.schedule.find(m => m.key === selected);
-        const tie = $('score1').value !== '' && $('score2').value !== '' && Number($('score1').value) === Number($('score2').value);
+        const entered = $('score1').value !== '' && $('score2').value !== '';
+        const tie = entered && ResultScoring.compare(event.snapshot,match,{score1:$('score1').value,score2:$('score2').value})===0;
         $('winnerField').hidden = match.stage !== 'final' || !tie;
         $('winnerSelect').required = !$('winnerField').hidden;
     }
@@ -283,7 +284,7 @@
         finally { busy = false; $('saveBtn').disabled = event.status === 'completed'; $('deleteBtn').disabled = false; $('resultForm').querySelectorAll('input,select').forEach(input => input.disabled = event.status === 'completed'); }
     }
     function bed(seed,scope) {
-        const value=ResultStatistics.bestIndividualAverage(event.schedule,event.results,seed,scope);
+        const value=ResultStatistics.bestIndividualAverage(event.schedule,event.results,seed,scope,event.snapshot);
         return value===null ? '—' : (Math.trunc(value*1000)/1000).toFixed(3).replace('.', ',');
     }
     function statsTable(rows,scope='all') {
@@ -348,7 +349,7 @@
         pendingReload.selectedModeCode=T15ClubCloudReload.suggestMode(pendingReload.selectedModeCode,count);
         $('reloadMode').innerHTML=ResultModes.forCount(count).map(m=>`<option value="${m.code}"${m.code===pendingReload.selectedModeCode?' selected':''}>${m.code} · ${esc(m.label)}</option>`).join('') || '<option value="">Kein passender Modus</option>';
         $('applyClubCloudBtn').disabled=!pendingReload.selectedModeCode;
-        $('clubCloudParticipants').innerHTML='<table class="reload-players"><thead><tr><th>Setzplatz</th><th>Spieler</th><th>Verein</th><th>Pass-Nr.</th><th>Reihenfolge</th></tr></thead><tbody>'+pendingReload.participants.map((p,i)=>`<tr data-index="${i}"><td>${i+1}</td><td><input data-player-field="name" aria-label="Name Setzplatz ${i+1}" value="${esc(p.name)}" required></td><td><input data-player-field="club" aria-label="Verein Setzplatz ${i+1}" value="${esc(p.club)}"></td><td><input data-player-field="passNo" aria-label="Passnummer Setzplatz ${i+1}" value="${esc(p.passNo)}"></td><td><button type="button" data-roster-action="up" aria-label="Spieler nach oben"${i===0?' disabled':''}>↑</button><button type="button" data-roster-action="down" aria-label="Spieler nach unten"${i===count-1?' disabled':''}>↓</button><button type="button" data-roster-action="remove" aria-label="Spieler entfernen">Entfernen</button></td></tr>`).join('')+'</tbody></table>';
+        $('clubCloudParticipants').innerHTML=`<table class="reload-players"><thead><tr><th>Setzplatz</th><th>Spieler</th><th>Verein</th><th>Pass-Nr.</th>${ResultScoring.isVorgabepokal(pendingReload) ? '<th>Ballzahl</th>' : ''}<th>Reihenfolge</th></tr></thead><tbody>`+pendingReload.participants.map((p,i)=>`<tr data-index="${i}"><td>${i+1}</td><td><input data-player-field="name" aria-label="Name Setzplatz ${i+1}" value="${esc(p.name)}" required></td><td><input data-player-field="club" aria-label="Verein Setzplatz ${i+1}" value="${esc(p.club)}"></td><td><input data-player-field="passNo" aria-label="Passnummer Setzplatz ${i+1}" value="${esc(p.passNo)}"></td>${ResultScoring.isVorgabepokal(pendingReload) ? `<td><input data-player-field="ballCount" type="number" min="1" max="1000000" step="1" required aria-label="Ballzahl Setzplatz ${i+1}" value="${esc(p.ballCount || '')}"></td>` : ''}<td><button type="button" data-roster-action="up" aria-label="Spieler nach oben"${i===0?' disabled':''}>↑</button><button type="button" data-roster-action="down" aria-label="Spieler nach unten"${i===count-1?' disabled':''}>↓</button><button type="button" data-roster-action="remove" aria-label="Spieler entfernen">Entfernen</button></td></tr>`).join('')+'</tbody></table>';
     }
     async function init() {
         const user = await requireAuth(); if (!user) return;
@@ -430,13 +431,14 @@
                 pendingReload=T15ClubCloudReload.prepare(saved,data?.invitation,await response.json());reloadVersion=saved.version;
                 $('clubCloudMeta').textContent=[pendingReload.title,pendingReload.date,pendingReload.startTime,pendingReload.locationName,pendingReload.discipline].filter(Boolean).join(' · ');
                 renderReloadParticipants();
+                $('reloadTarget').type=ResultScoring.isVorgabepokal(pendingReload) ? 'text' : 'number';
                 $('reloadTarget').value=pendingReload.playingTargetPoints;$('reloadInnings').value=pendingReload.playingTargetInnings;
                 $('clubCloudPreview').hidden=false;notice('ClubCloud-Daten geladen. Bitte Teilnehmer, Modus und Spielziel prüfen und übernehmen.');
             }catch(error){failure(error);}finally{busy=false;$('reloadClubCloudBtn').disabled=false;}
         };
         $('clubCloudParticipants').oninput=e=>{
             const field=e.target.dataset.playerField,index=Number(e.target.closest('[data-index]')?.dataset.index);
-            if(pendingReload && ['name','club','passNo'].includes(field) && pendingReload.participants[index])pendingReload.participants[index][field]=e.target.value;
+            if(pendingReload && ['name','club','passNo','ballCount'].includes(field) && pendingReload.participants[index])pendingReload.participants[index][field]=e.target.value;
         };
         $('clubCloudParticipants').onclick=e=>{
             const button=e.target.closest('[data-roster-action]');if(!button || busy || !pendingReload)return;

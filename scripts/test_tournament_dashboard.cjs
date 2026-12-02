@@ -23,5 +23,15 @@ await page.locator('#dashboardSchedule [data-game="R4"]').click();await page.loc
 const manualCalls=calls.filter(c=>c.name==='tournament_operation').length;await page.waitForTimeout(5500);assert.equal(await page.locator('#score1').inputValue(),'42');assert.equal(calls.filter(c=>c.name==='tournament_operation').length,manualCalls);await page.screenshot({path:'/tmp/tournament-manual-desktop.png',fullPage:true});await page.close();
 admin=false;const before=calls.filter(c=>c.name==='tournament_operation').length;const editor=await createPage(900,true);await editor.locator('#eventView').waitFor({state:'visible'});assert.equal(await editor.locator('#automaticEntryLink').isVisible(),false);assert.equal(calls.filter(c=>c.name==='tournament_operation').length,before);await editor.close();
 const denied=await createPage();await denied.waitForFunction(()=>document.getElementById('message').textContent.includes('Nur Administratoren'));assert.equal(await denied.locator('#automaticEvent').isVisible(),false);assert.equal(calls.filter(c=>c.name==='tournament_operation').length,before);await denied.close();
-admin=true;const list=await createPage();await list.goto('http://dashboard.test/turnier_displaybetrieb.html');await list.locator('#automaticEvents a').waitFor({state:'visible'});assert.match(await list.locator('#automaticEvents a').getAttribute('href'),/turnier_displaybetrieb.html\?turnier=fixture/);assert.deepEqual(errors,[]);await browser.close();console.log('PASS: separate display and manual pages, no forms in display operation, no runtime requests from manual entry, deep-linked match, permissions, start/pause/resume/stop, offline gate, responsive layout');
+admin=true;const list=await createPage();await list.goto('http://dashboard.test/turnier_displaybetrieb.html');await list.locator('#automaticEvents a').waitFor({state:'visible'});assert.match(await list.locator('#automaticEvents a').getAttribute('href'),/turnier_displaybetrieb.html\?turnier=fixture/);
+event.title='Vorgabepokal';snapshot.title='Vorgabepokal';snapshot.playingTargetPoints='siehe Ballzahl';participants.forEach(p=>p.ballCount=String(50*p.seed));
+event.results={R1:{score1:40,score2:60,innings1:20,innings2:20,high1:10,high2:10}};
+const handicap=await createPage(1440,true);await handicap.locator('#resultForm').waitFor({state:'visible'});
+const won=handicap.locator('[data-key="R1"] .match-player.winner');
+assert.match(await won.textContent(),/Philipp, Jüde/);assert.match(await won.textContent(),/80,0 %/);
+assert.match(await handicap.locator('#eventMeta').textContent(),/Prozentwertung/);
+assert.match(await handicap.locator('#playerInputs').textContent(),/Ballvorgabe 50/);
+await handicap.screenshot({path:'/tmp/vorgabepokal-manual-desktop.png',fullPage:true});
+await handicap.close();
+assert.deepEqual(errors,[]);await browser.close();console.log('PASS: separate display and manual pages, no forms in display operation, no runtime requests from manual entry, deep-linked match, permissions, start/pause/resume/stop, offline gate, responsive layout and Vorgabepokal percentage winner');
 })().catch(error=>{console.error(error);process.exit(1)});

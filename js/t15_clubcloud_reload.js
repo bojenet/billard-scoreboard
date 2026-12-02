@@ -31,7 +31,7 @@
             const old=event.snapshot.participants.filter(previous=>normalize(previous.name)===normalize(p.name) && normalize(previous.club)===normalize(p.club));
             const matches=new Set(variants(p.name).flatMap(key=>[...(index.get(key) || [])]));
             const passNo=String(p.passNo || (old.length===1 ? old[0].passNo || '' : '') || (matches?.size===1 ? [...matches][0] : ''));
-            return {...p,number:String(seed),seed,passNo};
+            return {...p,number:String(seed),seed,passNo,...(old.length===1 && !String(p.ballCount || '').trim() && old[0].ballCount ? {ballCount:old[0].ballCount} : {})};
         }).sort((a,b)=>a.seed-b.seed);
         return {...event.snapshot,...fresh,sourceUrl:event.source_url,eventId:event.source_event_id,
             date:fresh.date || event.event_date,startTime:fresh.startTime || event.snapshot.startTime || '',

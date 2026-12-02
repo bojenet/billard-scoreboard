@@ -5,8 +5,12 @@ function validateT15ResultInvitation(invitation) {
     if (!Array.isArray(invitation.participants) || invitation.participants.length !== mode.count || invitation.participants.some(p => !String(p.name || '').trim())) {
         throw new Error(`Für ${invitation.selectedModeCode} müssen ${mode.count} Teilnehmer mit Namen feststehen.`);
     }
-    for (const field of ['playingTargetPoints','playingTargetInnings']) {
+    const vorgabe=ResultScoring.isVorgabepokal(invitation);
+    for (const field of vorgabe ? ['playingTargetInnings'] : ['playingTargetPoints','playingTargetInnings']) {
         if (!/^\d+$/.test(String(invitation[field] || '')) || Number(invitation[field]) < 1) throw new Error('Für die Ergebniserfassung werden Punkte und Aufnahmen als positive ganze Zahlen benötigt.');
+    }
+    if(vorgabe) for(const [index,p] of invitation.participants.entries()) {
+        if(!/^\d+$/.test(String(p.ballCount || '')) || Number(p.ballCount)<1 || Number(p.ballCount)>1000000)throw new Error(`Für ${p.name || `Teilnehmer ${index+1}`} fehlt eine gültige Ballzahl (1–1000000).`);
     }
     const seeds = invitation.participants.map((p,i) => Number(p.number || i + 1));
     if (new Set(seeds).size !== mode.count || seeds.some(n => !Number.isInteger(n) || n < 1 || n > mode.count)) throw new Error(`Die Setzliste benötigt die Plätze 1 bis ${mode.count} genau einmal.`);

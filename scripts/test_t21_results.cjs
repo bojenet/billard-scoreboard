@@ -17,7 +17,7 @@ const initial=fs.readFileSync('supabase/migrations/20261021100000_private_t15_re
 await db.exec(initial.slice(initial.indexOf('create table public.result_events'),initial.indexOf('create function public.result_can_manage')));
 await db.exec('alter table public.result_events add column archived_ranking jsonb;');
 const definitions=new Map();
-for(const file of fs.readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql') && x!=='20261202100000_t21_result_entry.sql').sort()) {
+for(const file of fs.readdirSync('supabase/migrations').filter(x=>x.endsWith('.sql') && x<'20261202100000_t21_result_entry.sql').sort()) {
  const source=fs.readFileSync('supabase/migrations/'+file,'utf8');
  for(const match of source.matchAll(/create (?:or replace )?function public\.(\w+)\([\s\S]*?\$\$[\s\S]*?\$\$;/gi))definitions.set(match[1],match[0]);
 }
@@ -25,6 +25,7 @@ const names=['result_mode','result_group_pairs','result_group_stats','result_val
 for(const name of names){assert(definitions.has(name),name);await db.exec(definitions.get(name));}
 // Also execute the complete new migration, including permission declarations.
 await db.exec(fs.readFileSync('supabase/migrations/20261202100000_t21_result_entry.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/migrations/20261202110000_vorgabepokal_result_scoring.sql','utf8'));
 const scalar=async(sql,args=[])=>Object.values((await db.query(sql,args)).rows[0])[0];
 const owner='f3210000-0000-4000-8000-000000000001';
 await db.query('insert into auth.users values($1,$2)',[owner,'t21@example.invalid']);

@@ -58,9 +58,7 @@
                 <strong class="dashboard-score">${score}</strong>
             </div>`;
         });
-        const winner = result && (Number(result.score1) === Number(result.score2)
-            ? Number(result.winner || 0)
-            : Number(result.score1) > Number(result.score2) ? 1 : 2);
+        const winner = result && ResultScoring.winner(event.snapshot,game,result);
         const summary = result
             ? `<p class="tv-result-summary">${winner ? esc(playerName(game['seed' + winner])) + ' gewinnt' : 'Unentschieden'}</p>`
             : '';
@@ -124,7 +122,7 @@
         return preview;
     }
     function bestAverage(seed, group) {
-        const value = ResultStatistics.bestIndividualAverage(event.schedule, event.results, seed, group);
+        const value = ResultStatistics.bestIndividualAverage(event.schedule, event.results, seed, group, event.snapshot);
         return value === null ? '—' : (Math.trunc(value * 1000) / 1000).toFixed(3).replace('.', ',');
     }
     function heldTvGame(table) {

@@ -3,7 +3,7 @@ const src=fs.readFileSync('js/turnier_ergebnisse.js','utf8');
 const fn=src.slice(src.indexOf('    function renderReloadParticipants()'),src.indexOf('    async function init()'));
 const nodes={reloadMode:{},applyClubCloudBtn:{},clubCloudParticipants:{}};
 const pending={selectedModeCode:'T19',participants:Array.from({length:10},(_,i)=>({name:'Spieler '+(i+1),club:'Club',passNo:String(i+1)}))};
-const c={pendingReload:pending,$:id=>nodes[id],ResultModes:require('../js/result_modes.js'),T15ClubCloudReload:require('../js/t15_clubcloud_reload.js'),esc:v=>String(v??'')};
+const c={ResultScoring:require('../js/result_scoring.js'),pendingReload:pending,$:id=>nodes[id],ResultModes:require('../js/result_modes.js'),T15ClubCloudReload:require('../js/t15_clubcloud_reload.js'),esc:v=>String(v??'')};
 vm.createContext(c);vm.runInContext(fn+'renderReloadParticipants()',c);
 assert(nodes.reloadMode.innerHTML.includes('T19'));assert(!nodes.reloadMode.innerHTML.includes('T16b'));assert.equal(pending.participants[9].seed,10);
 pending.participants.splice(2,1);vm.runInContext('renderReloadParticipants()',c);

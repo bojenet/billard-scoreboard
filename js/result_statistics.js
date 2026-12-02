@@ -1,7 +1,8 @@
 /* Display statistics only; tournament ranking remains PP, GD, HS. */
 (function(root){
     'use strict';
-    function bestIndividualAverage(schedule,results,seed,scope='all') {
+    const scoring=typeof module!=='undefined' && module.exports ? require('./result_scoring.js') : root.ResultScoring;
+    function bestIndividualAverage(schedule,results,seed,scope='all',snapshot={}) {
         let best=null;
         for(const match of schedule) {
             if(!match.ready || (scope==='groups' ? match.stage==='final' : scope!=='all' && match.stage!==scope))continue;
@@ -9,7 +10,8 @@
             const side=Number(match.seed1)===Number(seed)?1:Number(match.seed2)===Number(seed)?2:0;
             if(!side)continue;
             const score=Number(r['score'+side]),innings=Number(r['innings'+side]);
-            const notLost=match.stage==='final' && [1,2].includes(Number(r.winner)) ? Number(r.winner)===side : score>=Number(r['score'+(3-side)]);
+            const winner=scoring.winner(snapshot,match,r);
+            const notLost=winner===0 || winner===side;
             if(!notLost || !Number.isFinite(score) || !Number.isFinite(innings) || innings<=0)continue;
             const average=score/innings;
             if(best===null || average>best)best=average;
@@ -28,7 +30,8 @@
         for(const match of event.schedule) {
             const r=event.results[match.key];if(!r || !match.ready)continue;
             for(const side of [1,2]) {
-                const pp=match.stage==='final' ? (Number(r.winner)===side ? 2 : 0) : (r.score1===r.score2 ? 1 : ((r.score1>r.score2)===(side===1) ? 2 : 0));
+                const winner=scoring.winner(event.snapshot,match,r);
+                const pp=winner===0 ? 1 : winner===side ? 2 : 0;
                 for(const map of (match.stage==='final' ? [totals,finalTotals] : [totals])) {
                     const t=map.get(match[`seed${side}`]);t.played++;t.points+=pp;t.balls+=r[`score${side}`];t.innings+=r[`innings${side}`];t.high=Math.max(t.high,r[`high${side}`]);
                 }

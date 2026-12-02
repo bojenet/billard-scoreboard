@@ -146,7 +146,7 @@
     function renderEndscreen() {
         const a = endscreen.device.assignment, r = endscreen.event.results[a.key];
         const name = side => a.snapshot.participants.find(p => Number(p.seed) === Number(a['seed' + side]))?.name || 'Spieler';
-        const winner = Number(r.score1) === Number(r.score2) ? Number(r.winner || 0) : Number(r.score1) > Number(r.score2) ? 1 : 2;
+        const winner = ResultScoring.winner(endscreen.event.snapshot,a,r);
         text('winnerText', winner ? name(winner) + ' gewinnt' : 'Unentschieden');
         for (const side of [1, 2]) {
             const innings = Number(r['innings' + side] || 0), score = Number(r['score' + side] || 0);
@@ -187,11 +187,12 @@
         const s = (free ? device.free_state : result ? { ...result, ...Object.fromEntries(['score','innings','high'].flatMap(k => [1,2].map(side => [k + side, result[k + (device.live_state?.swapped ? 3 - side : side)]]))) } : device.live_state) || {};
         el('input-swap').hidden = free || !!s.started || !!result || !!s.saved || !!s.done || !!s.score1 || !!s.score2 || !!s.innings1 || !!s.innings2;
         el('input-swap').disabled = writing || !connected || device.paused || (warmup && warmup.side !== 0) || Date.now() < readyAt;
+        const target = side => free ? Infinity : ResultScoring.playerTarget(snapshot,a['seed'+(device.live_state?.swapped ? 3-side : side)]);
         const saved = !free && (!!result || !!s.saved), done = !free && !!s.done, active = Number(s.active || 1);
         const changing = Date.now() < readyAt;
         const disabled = changing || writing || !connected || device.paused || saved || (!free && event.status === 'completed');
         for (const side of [1, 2]) {
-            text('player' + side + 'Name', free ? '' : playerName(side));text('player' + side + 'Info', free ? '' : 'Ziel ' + snapshot.playingTargetPoints);
+            text('player' + side + 'Name', free ? '' : playerName(side));text('player' + side + 'Info', free ? '' : 'Ziel ' + target(side));
             text('score' + side, s['score' + side] ?? 0);
             el('score' + side).style.setProperty('--score-digits', Math.max(2, String(s['score' + side] ?? 0).length));
             const innings = Number(s['innings' + side] ?? 0), score = Number(s['score' + side] ?? 0);
@@ -205,10 +206,10 @@
         text('currentSeries', !saved && !done && Number(s['series' + active] || 0) ? '+' + s['series' + active] : '');
         text('disciplineInfo', free ? '' : 'Max. ' + snapshot.playingTargetInnings + ' Aufnahmen');
         document.querySelector('.game-label').textContent = free ? 'FREIES SPIEL' : 'TURNIER';
-        const reply = !free && !saved && !done && active === 2 && (Number(s.score1 || 0) >= Number(snapshot.playingTargetPoints) || Number(s.innings1 || 0) >= Number(snapshot.playingTargetInnings));
+        const reply = !free && !saved && !done && active === 2 && (Number(s.score1 || 0) >= target(1) || Number(s.innings1 || 0) >= Number(snapshot.playingTargetInnings));
         el('nachstossLabel').style.display = reply ? 'block' : 'none';
         text('input-active', changing ? (free ? 'Freies Spiel · Gleich geht es weiter' : 'Nächste Partie · Gleich geht es weiter') : device.paused ? 'Turnier pausiert' : saved ? 'Ergebnis gespeichert · Korrekturen über die Turnierleitung' : done ? 'Partie beendet' : playerName(active) + ' am Spiel' + (reply ? ' · Nachstoß' : ''));
-        const remaining = free ? Infinity : Number(snapshot.playingTargetPoints) - Number(s['score' + active] || 0);
+        const remaining = free ? Infinity : target(active) - Number(s['score' + active] || 0);
         for (const button of document.querySelectorAll('[data-points]')) {
             const delta = Number(button.dataset.points);
             button.disabled = disabled || done || delta > remaining || (delta < 0 && Number(s['series' + active] || 0) < -delta);
@@ -217,8 +218,9 @@
         el('input-undo').disabled = disabled || !(free ? device.free_can_undo : device.can_undo);
         el('input-reset').disabled = disabled;
         el('input-completion').hidden = saved || !done;
-        text('input-completion-message', a?.stage === 'final' && s.score1 === s.score2 ? 'Gleichstand – Sieger nach Entscheid auswählen.' : 'Ergebnis wird automatisch gespeichert.');
-        el('input-winner-label').hidden = !(done && a?.stage === 'final' && s.score1 === s.score2);
+        const tied = !free && a?.stage === 'final' && ResultScoring.compare(snapshot,{...a,seed1:a['seed'+(device.live_state?.swapped?2:1)],seed2:a['seed'+(device.live_state?.swapped?1:2)]},{score1:s.score1 || 0,score2:s.score2 || 0})===0;
+        text('input-completion-message', tied ? 'Gleichstand – Sieger nach Entscheid auswählen.' : 'Ergebnis wird automatisch gespeichert.');
+        el('input-winner-label').hidden = !(done && tied);
         el('input-winner').disabled = disabled;
         el('input-finish').disabled = disabled;
         document.title = table.toUpperCase() + ' · ' + (free ? 'Freies Spiel' : a.title);
