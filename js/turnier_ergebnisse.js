@@ -314,6 +314,13 @@
             const rows=seconds.map(r=>({...r,rank:complete ? 1+seconds.filter(s=>compare(s,r)<0).length : '—',tied:complete && seconds.some(s=>s.seed!==r.seed && compare(s,r)===0)}));
             $('groupStandings').innerHTML+=`<section class="panel"><div class="panel-heading"><h2>Vergleich der Gruppenzweiten</h2></div>${statsTable(rows,'groups')}<p class="form-content muted">${complete ? 'Wertung: Partiepunkte, GD (3 Stellen), HS.' : 'Die Wertung steht nach Abschluss der Gruppenspiele fest.'}</p></section>`;
         }
+        if(event.snapshot.selectedModeCode==='T21') {
+            const complete=groups().every(group=>event.standings[group].every(r=>r.played===event.standings[group].length-1 && !r.tied));
+            for(const [position,label] of [[1,'Gruppenersten'],[2,'Gruppenzweiten'],[3,'Gruppendritten'],[4,'Gruppenvierten']]) {
+                const rows=ResultStatistics.positionRanking(event,position).map(r=>({...r,rank:complete ? r.rank : '—',tied:complete && r.tied}));
+                $('groupStandings').innerHTML+=`<section class="panel"><div class="panel-heading"><h2>Vergleich der ${label}</h2></div>${statsTable(rows,'groups')}<p class="form-content muted">${complete ? 'Wertung: Partiepunkte, GD (3 Stellen), HS. Bei vollständigem Gleichstand bleibt die Endrunde gesperrt.' : 'Die Wertung steht nach Abschluss aller Gruppenspiele fest.'}</p></section>`;
+            }
+        }
         const { ranks, totals, finalTotals } = ResultStatistics.finalStandings(event);
         const finalSeeds=new Set(event.schedule.filter(m=>m.stage==='final' && m.ready).flatMap(m=>[m.seed1,m.seed2]));
         const finalRows=[...finalSeeds].map(seed=>({seed,rank:ranks.find(r=>r.seed===seed)?.rank ?? '—',...finalTotals.get(seed)}))

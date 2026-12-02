@@ -16,6 +16,11 @@
         }
         return best;
     }
+    function positionRanking(event, position) {
+        const compare=(a,b)=>Number(b.points)-Number(a.points) || Number(b.gd)-Number(a.gd) || Number(b.high)-Number(a.high);
+        const rows=['A','B','C'].flatMap(group=>event.standings[group]?.[position-1] ? [{...event.standings[group][position-1],group}] : []).sort((a,b)=>compare(a,b) || a.seed-b.seed);
+        return rows.map(row=>({...row,rank:1+rows.filter(other=>compare(other,row)<0).length,tied:rows.some(other=>other.seed!==row.seed && compare(other,row)===0)}));
+    }
     function finalStandings(event) {
         const empty=()=>({points:0,balls:0,innings:0,high:0,played:0});
         const totals=new Map(event.snapshot.participants.map(p=>[p.seed,empty()]));
@@ -37,6 +42,9 @@
         if(event.snapshot.selectedModeCode==='T10' && event.schedule.find(m=>m.key==='HF1')?.ready) {
             ranks.push({rank:7,seed:event.standings.B[3].seed});
         }
+        if(event.snapshot.selectedModeCode==='T21' && event.schedule.find(m=>m.key==='P9')?.ready) {
+            ranks.push({rank:11,seed:positionRanking(event,4)[1].seed});
+        }
         if(['T16','T16b'].includes(event.snapshot.selectedModeCode)) {
             const match=event.schedule.find(m=>m.key==='P8'),r=event.results.P8;
             if(r && match?.ready)ranks.push({rank:9,seed:match[Number(r.winner)===1?'seed2':'seed1']});
@@ -44,6 +52,6 @@
         ranks.sort((a,b)=>a.rank-b.rank);
         return {ranks, totals, finalTotals};
     }
-    const api={bestIndividualAverage,finalStandings};
+    const api={bestIndividualAverage,positionRanking,finalStandings};
     if(typeof module!=='undefined' && module.exports)module.exports=api;else root.ResultStatistics=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
