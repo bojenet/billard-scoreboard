@@ -33,5 +33,26 @@ assert.match(await handicap.locator('#eventMeta').textContent(),/Prozentwertung/
 assert.match(await handicap.locator('#playerInputs').textContent(),/Ballvorgabe 50/);
 await handicap.screenshot({path:'/tmp/vorgabepokal-manual-desktop.png',fullPage:true});
 await handicap.close();
-assert.deepEqual(errors,[]);await browser.close();console.log('PASS: separate display and manual pages, no forms in display operation, no runtime requests from manual entry, deep-linked match, permissions, start/pause/resume/stop, offline gate, responsive layout and Vorgabepokal percentage winner');
+// T21 Vorgabepokal must replace the previous group view with unresolved finals.
+snapshot.selectedModeCode='T21';participants.splice(0,participants.length,...Array.from({length:11},(_,i)=>({seed:i+1,number:String(i+1),name:'T21 Spieler '+(i+1),ballCount:String(50*(i+1))})));
+event.results={};event.schedule=[];event.standings={};
+for(const [group,seeds] of [['A',[1,4,7]],['B',[2,5,8,11]],['C',[3,6,9,10]]]) {
+ event.standings[group]=seeds.map(seed=>({seed,rank:1,played:0,points:0,balls:0,innings:0,high:0,tied:true}));
+ let index=0;for(let i=0;i<seeds.length;i++)for(let j=i+1;j<seeds.length;j++)event.schedule.push({key:group+(++index),stage:group,ready:true,seed1:seeds[i],seed2:seeds[j],label:'Partie '+index,roundLabel:'Gruppe '+group});
+}
+for(const [key,label,round] of [['P9','Spiel um Platz 9',5],['P7','Spiel um Platz 7',5],['HF1','Halbfinale 1',5],['HF2','Halbfinale 2',5],['P5','Spiel um Platz 5',6],['P3','Spiel um Platz 3',6],['F','Finale',6]])event.schedule.push({key,label,round,stage:'final',seed1:null,seed2:null,ready:false});
+const t21=await createPage(1440,true);await t21.locator('#resultForm').waitFor({state:'visible'});
+assert.match(await t21.locator('#matchList').textContent(),/T21, Spieler/);
+await t21.locator('[data-view="final"]').click();
+assert.equal(await t21.locator('#matchList [data-key]').count(),7);
+assert.doesNotMatch(await t21.locator('#matchList').textContent(),/T21, Spieler|Vorgabe/);
+assert.match(await t21.locator('[data-key="P9"]').textContent(),/Bester Gruppenvierter.*Schlechtester Gruppendritter/s);
+assert.match(await t21.locator('[data-key="HF1"]').textContent(),/Bester Gruppenzweiter.*Bester Gruppenerster/s);
+assert.match(await t21.locator('[data-key="P5"]').textContent(),/Runde 6.*Zweitbester Gruppenzweiter.*Drittbester Gruppenzweiter/s);
+assert.match(await t21.locator('[data-key="F"]').textContent(),/Sieger Halbfinale 1.*Sieger Halbfinale 2/s);
+assert.equal(await t21.locator('#resultForm').isVisible(),false);
+await t21.screenshot({path:'/tmp/t21-open-placement-pairings.png',fullPage:true});
+await t21.locator('[data-key="F"]').click();assert.equal(await t21.locator('#resultForm').isVisible(),false);
+await t21.close();
+assert.deepEqual(errors,[]);await browser.close();console.log('PASS: separate display and manual pages, no forms in display operation, no runtime requests from manual entry, deep-linked match, permissions, start/pause/resume/stop, offline gate, responsive layout, Vorgabepokal percentage winner and unresolved T21 placement pairings');
 })().catch(error=>{console.error(error);process.exit(1)});

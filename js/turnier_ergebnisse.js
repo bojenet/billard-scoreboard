@@ -200,6 +200,23 @@
             renderMatches(false);
         } catch (_) { notice('Die Sortierung konnte auf diesem Gerät nicht gespeichert werden.',true); }
     }
+    function matchPlayerLabel(match, side) {
+        if(match.ready)return name(match[`seed${side}`]);
+        if(event.snapshot.selectedModeCode==='T21' && match.stage==='final') {
+            const positions={
+                P9:['Bester Gruppenvierter','Schlechtester Gruppendritter'],
+                P7:['Bester Gruppendritter','Zweitbester Gruppendritter'],
+                HF1:['Bester Gruppenzweiter','Bester Gruppenerster'],
+                HF2:['Zweitbester Gruppenerster','Drittbester Gruppenerster'],
+                P5:['Zweitbester Gruppenzweiter','Drittbester Gruppenzweiter'],
+                P3:['Verlierer Halbfinale 1','Verlierer Halbfinale 2'],
+                F:['Sieger Halbfinale 1','Sieger Halbfinale 2']
+            };
+            return positions[match.key]?.[side-1] || 'Paarung noch offen';
+        }
+        return 'Paarung noch offen';
+    }
+
     function renderMatches(updateEntry = true) {
         const games = orderedMatches();
         $('sortMatchesBtn').setAttribute('aria-pressed',String(sortingMatches));
@@ -208,13 +225,14 @@
         $('matchListHeading').textContent = view === 'final' ? 'Platzierung & Finale' : roundRobin() ? 'Jeder gegen jeden' : `Gruppe ${view}`;
         $('matchList').innerHTML = games.map((m,index) => {
             const r = event.results[m.key];
-            const winner = r ? ResultScoring.winner(event.snapshot,m,r) : 0;
+            const winner = r && m.ready ? ResultScoring.winner(event.snapshot,m,r) : 0;
             const rows = [1,2].map(side => {
                 const won = winner === side;
+                const label = matchPlayerLabel(m, side);
                 const points = !r ? '—' : winner ? (won ? 2 : 0) : 1;
-                return `<span class="match-player${won ? ' winner' : ''}"><span class="match-player-name">${won ? `<strong>${esc(name(m[`seed${side}`]))}</strong>` : esc(name(m[`seed${side}`]))}${won ? '<span class="result-sr-only"> · Sieger</span>' : ''}${ResultScoring.isVorgabepokal(event.snapshot) ? ` · Vorgabe ${ResultScoring.playerTarget(event.snapshot,m[`seed${side}`])}${r ? ` · ${ResultScoring.percentage(event.snapshot,m[`seed${side}`],r[`score${side}`]).toFixed(1).replace('.',',')} %` : ''}` : ''}</span><span class="match-number" aria-label="Partiepunkte">${points}</span><span class="match-number" aria-label="Bälle">${r?.[`score${side}`] ?? '—'}</span><span class="match-number" aria-label="Aufnahmen">${r?.[`innings${side}`] ?? '—'}</span><span class="match-number" aria-label="GD">${r ? gd(r[`score${side}`], r[`innings${side}`]) : '—'}</span><span class="match-number" aria-label="Höchstserie">${r?.[`high${side}`] ?? '—'}</span></span>`;
+                return `<span class="match-player${won ? ' winner' : ''}"><span class="match-player-name">${won ? `<strong>${esc(label)}</strong>` : esc(label)}${won ? '<span class="result-sr-only"> · Sieger</span>' : ''}${m.ready && ResultScoring.isVorgabepokal(event.snapshot) ? ` · Vorgabe ${ResultScoring.playerTarget(event.snapshot,m[`seed${side}`])}${r ? ` · ${ResultScoring.percentage(event.snapshot,m[`seed${side}`],r[`score${side}`]).toFixed(1).replace('.',',')} %` : ''}` : ''}</span><span class="match-number" aria-label="Partiepunkte">${points}</span><span class="match-number" aria-label="Bälle">${r?.[`score${side}`] ?? '—'}</span><span class="match-number" aria-label="Aufnahmen">${r?.[`innings${side}`] ?? '—'}</span><span class="match-number" aria-label="GD">${r ? gd(r[`score${side}`], r[`innings${side}`]) : '—'}</span><span class="match-number" aria-label="Höchstserie">${r?.[`high${side}`] ?? '—'}</span></span>`;
             }).join('');
-            return `<div class="match-item"><button class="match" type="button" data-key="${m.key}" aria-pressed="${selected === m.key}"><span class="match-meta"><span>${esc(m.label)}</span><span class="${r ? 'saved' : ''}">${r ? 'Erfasst' : m.ready ? 'Offen' : 'Paarung offen'}</span></span><span class="match-player-head" aria-hidden="true"><span>Spieler</span><abbr title="Partiepunkte">PP</abbr><span>Bälle</span><abbr title="Aufnahmen">Aufn.</abbr><abbr title="Generaldurchschnitt">GD</abbr><abbr title="Höchstserie">HS</abbr></span>${rows}</button>${sortingMatches ? `<div class="match-order-controls"><button type="button" data-move-key="${m.key}" data-direction="-1" aria-label="${esc(m.label)} nach oben"${index===0 || busy ? ' disabled' : ''}>↑</button><button type="button" data-move-key="${m.key}" data-direction="1" aria-label="${esc(m.label)} nach unten"${index===games.length-1 || busy ? ' disabled' : ''}>↓</button></div>` : ''}</div>`;
+            return `<div class="match-item"><button class="match" type="button" data-key="${m.key}" aria-pressed="${selected === m.key}"><span class="match-meta"><span>${event.snapshot.selectedModeCode==='T21' && m.stage==='final' ? `Runde ${m.round} · ` : ''}${esc(m.label)}</span><span class="${r ? 'saved' : ''}">${r ? 'Erfasst' : m.ready ? 'Offen' : 'Paarung offen'}</span></span><span class="match-player-head" aria-hidden="true"><span>Spieler</span><abbr title="Partiepunkte">PP</abbr><span>Bälle</span><abbr title="Aufnahmen">Aufn.</abbr><abbr title="Generaldurchschnitt">GD</abbr><abbr title="Höchstserie">HS</abbr></span>${rows}</button>${sortingMatches ? `<div class="match-order-controls"><button type="button" data-move-key="${m.key}" data-direction="-1" aria-label="${esc(m.label)} nach oben"${index===0 || busy ? ' disabled' : ''}>↑</button><button type="button" data-move-key="${m.key}" data-direction="1" aria-label="${esc(m.label)} nach unten"${index===games.length-1 || busy ? ' disabled' : ''}>↓</button></div>` : ''}</div>`;
         }).join('');
         $('matchList').querySelectorAll('[data-key]').forEach(button => button.onclick = () => {
             if (busy || !canLeave()) return;
