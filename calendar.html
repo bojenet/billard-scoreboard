@@ -4008,6 +4008,7 @@
                 ]
             },
             T21: {
+                mergeSpannedCells: true,
                 title: "3 Gruppen à 3, 4 und 4, Halbfinale, Platzierung 9, 7, 5, 3, Finale",
                 details: "11 Teilnehmer, vier Billards, 6 Spielrunden, 1 Turniertag",
                 scoringType: "groupKo",
@@ -4363,7 +4364,7 @@
             const groupText = String(mode?.groups || "").trim();
             if (!groupText) return [];
 
-            const explicitlyNamedGroups = Array.from(groupText.matchAll(/Gruppe\s*([a-z0-9]+)\s*:\s*([\d,\/\s]+)/gi));
+            const explicitlyNamedGroups = Array.from(groupText.matchAll(/\bGruppe\s+([a-z0-9]+)\s*:\s*([\d,\/\s]+)/gi));
             if (explicitlyNamedGroups.length) {
                 return explicitlyNamedGroups.map((match) => ({
                     label: `Gruppe ${match[1]}`,
@@ -4864,6 +4865,10 @@
                 ? formatInvitationModeDisplayText(`${count} Teilnehmer: ${selected} - ${mode.details}.`)
                 : `${count} Teilnehmer: Kein Modus gewählt.`;
             el.className = "modal-message ok";
+            if (selected === "T21" && mode) {
+                const rows = mode.rows.map((row) => `<tr><th scope="row">${escapeHtml(getModeRowRound(row))}</th>${getModeRowCells(row).map((cell) => `<td colspan="${cell.span}" style="white-space:pre-line;vertical-align:top;padding:8px;border:1px solid #ccd3dc;">${escapeHtml(cell.text)}</td>`).join("")}</tr>`).join("");
+                el.innerHTML += `<details style="margin-top:10px;"><summary>Partien im Detail – T21 gemäß STO</summary><p>Die Spielernummern in den Paarungen beziehen sich auf die Position innerhalb der jeweiligen Gruppe. In Runde 5 werden die Tische gelost; in Runde 6 bestimmt der Ausrichter die Tische.</p><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;"><thead><tr><th>Runde</th><th>Tisch 1</th><th>Tisch 2</th><th>Tisch 3</th><th>Tisch 4</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+            }
             renderInvitationGroupPreview();
         }
 
