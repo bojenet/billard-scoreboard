@@ -834,7 +834,7 @@
 
         .participant-editor-row {
             display: grid;
-            grid-template-columns: 64px 92px 70px 82px minmax(170px, 1fr) minmax(140px, 0.8fr) 82px;
+            grid-template-columns: 64px 92px 70px 82px minmax(170px, 1fr) minmax(140px, 0.8fr) 146px;
             gap: 8px;
             align-items: center;
             padding: 8px;
@@ -844,7 +844,7 @@
         }
 
         .participant-editor-row.vorgabepokal {
-            grid-template-columns: 64px 92px 70px 82px 82px minmax(170px, 1fr) minmax(140px, 0.8fr) 82px;
+            grid-template-columns: 64px 92px 70px 82px 82px minmax(170px, 1fr) minmax(140px, 0.8fr) 146px;
         }
 
         .participant-editor-row.header {
@@ -854,6 +854,12 @@
             color: #374151;
             text-transform: uppercase;
         }
+
+        .participant-drag-handle { cursor: grab; }
+        .participant-drag-handle:active { cursor: grabbing; }
+        .participant-editor-row.dragging { opacity: 0.45; }
+        .participant-editor-row.drop-before { box-shadow: 0 -3px 0 #08783e; }
+        .participant-editor-row.drop-after { box-shadow: 0 3px 0 #08783e; }
 
         .row-tools {
             display: flex;
@@ -1441,6 +1447,7 @@
                 </div>
                 <div class="editor-section">
                     <h3>Setzliste</h3>
+                    <p class="admin-settings-meta">Am Griff ⠿ ziehen, um die Reihenfolge zu ändern. Setzplätze und Gruppen werden automatisch aktualisiert. Alternativ die Auf-/Ab-Buttons verwenden.</p>
                     <div id="invitationParticipantEditor" class="participant-editor-list"></div>
                     <div class="button-row">
                         <button class="btn btn-secondary" type="button" onclick="addInvitationParticipant()">Teilnehmer hinzufügen</button>
@@ -4909,7 +4916,7 @@
                     <span></span>
                 </div>`;
             const rows = participants.map((participant, index) => `
-                <div class="${rowClass}">
+                <div class="${rowClass}" data-participant-index="${index}">
                     <input type="text" value="${escapeHtml(participant.number || String(index + 1))}" onchange="updateInvitationParticipant(${index}, 'number', this.value)">
                     <input type="text" value="${escapeHtml(participant.passNo || "")}" onchange="updateInvitationParticipant(${index}, 'passNo', this.value)">
                     <input type="text" value="${escapeHtml(participant.seedRank || "")}" onchange="updateInvitationParticipant(${index}, 'seedRank', this.value)">
@@ -4918,6 +4925,7 @@
                     <input type="text" value="${escapeHtml(participant.name || "")}" onchange="updateInvitationParticipant(${index}, 'name', this.value)">
                     <input type="text" value="${escapeHtml(participant.club || "")}" onchange="updateInvitationParticipant(${index}, 'club', this.value)">
                     <div class="row-tools">
+                        <button class="icon-btn participant-drag-handle" type="button" draggable="true" title="Ziehen zum Sortieren" aria-label="${escapeHtml(`Setzplatz ${index + 1} verschieben`)}">⠿</button>
                         <button class="icon-btn" type="button" title="Nach oben" onclick="moveInvitationParticipant(${index}, -1)">Up</button>
                         <button class="icon-btn" type="button" title="Nach unten" onclick="moveInvitationParticipant(${index}, 1)">Dn</button>
                         <button class="icon-btn" type="button" title="Entfernen" onclick="removeInvitationParticipant(${index})">x</button>
@@ -4925,6 +4933,7 @@
                 </div>
             `).join("");
             wrap.innerHTML = header + (rows || `<div class="empty-state">Noch keine Teilnehmerliste hinterlegt.</div>`);
+            bindInvitationParticipantDragAndDrop(wrap);
             renderInvitationGroupPreview();
         }
 
@@ -5038,13 +5047,59 @@
             renderInvitationGroupPreview();
         }
 
+        function bindInvitationParticipantDragAndDrop(wrap) {
+            let draggedIndex = null;
+            const rows = Array.from(wrap.querySelectorAll('[data-participant-index]'));
+            const clearDropMarkers = () => rows.forEach(row => row.classList.remove('drop-before', 'drop-after'));
+            rows.forEach(row => {
+                const handle = row.querySelector('.participant-drag-handle');
+                handle.addEventListener('dragstart', event => {
+                    draggedIndex = Number(row.dataset.participantIndex);
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', String(draggedIndex));
+                    row.classList.add('dragging');
+                });
+                handle.addEventListener('dragend', () => {
+                    draggedIndex = null;
+                    row.classList.remove('dragging');
+                    clearDropMarkers();
+                });
+                row.addEventListener('dragover', event => {
+                    if (draggedIndex === null) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                    clearDropMarkers();
+                    const bounds = row.getBoundingClientRect();
+                    row.classList.add(event.clientY < bounds.top + bounds.height / 2 ? 'drop-before' : 'drop-after');
+                });
+                row.addEventListener('dragleave', event => {
+                    if (!row.contains(event.relatedTarget)) row.classList.remove('drop-before', 'drop-after');
+                });
+                row.addEventListener('drop', event => {
+                    if (draggedIndex === null) return;
+                    event.preventDefault();
+                    const bounds = row.getBoundingClientRect();
+                    const insertionIndex = Number(row.dataset.participantIndex) + (event.clientY < bounds.top + bounds.height / 2 ? 0 : 1);
+                    const fromIndex = draggedIndex;
+                    draggedIndex = null;
+                    row.classList.remove('dragging');
+                    clearDropMarkers();
+                    reorderInvitationParticipant(fromIndex, insertionIndex > fromIndex ? insertionIndex - 1 : insertionIndex);
+                });
+            });
+        }
+
+        function reorderInvitationParticipant(index, targetIndex) {
+            const participants = currentInvitationDraft?.participants;
+            if (!Array.isArray(participants) || !Number.isInteger(index) || !Number.isInteger(targetIndex)) return;
+            if (index < 0 || targetIndex < 0 || index >= participants.length || targetIndex >= participants.length || index === targetIndex) return;
+            const [participant] = participants.splice(index, 1);
+            participants.splice(targetIndex, 0, participant);
+            renumberInvitationParticipants(true);
+        }
+
         function moveInvitationParticipant(index, direction) {
-            if (!currentInvitationDraft || !Array.isArray(currentInvitationDraft.participants)) return;
-            const targetIndex = index + direction;
-            if (targetIndex < 0 || targetIndex >= currentInvitationDraft.participants.length) return;
-            const participants = currentInvitationDraft.participants;
-            [participants[index], participants[targetIndex]] = [participants[targetIndex], participants[index]];
-            renumberInvitationParticipants();
+            reorderInvitationParticipant(index, index + direction);
         }
 
         function removeInvitationParticipant(index) {
@@ -5071,13 +5126,13 @@
             renderInvitationModeSelect();
         }
 
-        function renumberInvitationParticipants() {
+        function renumberInvitationParticipants(preserveSelectedMode = false) {
             if (!currentInvitationDraft || !Array.isArray(currentInvitationDraft.participants)) return;
             currentInvitationDraft.participants = currentInvitationDraft.participants.map((participant, index) => ({
                 ...participant,
                 number: String(index + 1)
             }));
-            currentInvitationDraft.selectedModeCode = getSportordnungModeCode(currentInvitationDraft);
+            if (!preserveSelectedMode) currentInvitationDraft.selectedModeCode = getSportordnungModeCode(currentInvitationDraft);
             renderInvitationParticipantEditor();
             renderInvitationModeSelect();
         }
