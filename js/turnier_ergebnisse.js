@@ -7,6 +7,7 @@
     let sortingMatches = false;
     const displayTables = ['tb01', 'tb02', 'tb03', 'tb04', 'mb01', 'mb02'];
     const removedParticipantSeeds = new Set();
+    const pendingPassNumbers = new Map();
     const restoredParticipantIds = new Set();
     const player = seed => event?.snapshot.participants.find(p => p.seed === Number(seed));
     const name = seed => player(seed)?.name ? formatPlayerName(player(seed).name) : 'Paarung noch offen';
@@ -21,7 +22,11 @@
         const message = text.includes('VERSION_CONFLICT') ? 'Jemand anderes hat zwischenzeitlich gespeichert. Bitte neu laden; deine Eingabe wurde nicht überschrieben.' : text;
         $(target).textContent = message; $(target).classList.add('error');
     }
-    function canLeave() { return !dirty || window.confirm('Die aktuelle Eingabe wurde noch nicht gespeichert. Eingabe verwerfen?'); }
+    function canLeave() {
+        if(!dirty && !pendingPassNumbers.size)return true;
+        if(!window.confirm('Die aktuelle Eingabe wurde noch nicht gespeichert. Eingabe verwerfen?'))return false;
+        pendingPassNumbers.clear();return true;
+    }
     async function load() {
         const next = await rpc('get_t15_result_event', { p_id: eventId });
         event = next; dirty = false; removedParticipantSeeds.clear(); restoredParticipantIds.clear(); render();
@@ -137,12 +142,26 @@
             const seeds=new Set((event.standings?.[group] || []).map(p=>Number(p.seed)));
             for(const game of event.schedule || [])if(game.stage===group){seeds.add(Number(game.seed1));seeds.add(Number(game.seed2));}
             const roster=participants.filter(p=>(roundRobin() || seeds.has(Number(p.seed))) && !removedParticipantSeeds.has(Number(p.seed)));
-            return `<section class="participant-group"><h3>${roundRobin() ? 'Teilnehmer · Jeder gegen jeden' : `Gruppe ${esc(group)}`}</h3><div class="table-wrap"><table><thead><tr><th>Setz.</th><th>Name</th><th>Verein</th><th>Pass-Nr.</th><th>GD Setzliste</th><th><span class="result-sr-only">Entfernen</span></th></tr></thead><tbody>${roster.map(p=>`<tr><td>${p.seed}</td><td>${esc(formatPlayerName(p.name))}</td><td>${esc(p.club || '—')}</td><td>${esc(p.passNo || '—')}</td><td>${esc(p.gd ?? '—')}</td><td><button type="button" class="remove-participant" data-remove-seed="${p.seed}" aria-label="${esc(formatPlayerName(p.name))} entfernen" title="Spieler entfernen"${busy ? ' disabled' : ''}>×</button></td></tr>`).join('') || '<tr><td colspan="6">Keine Spieler verbleiben in dieser Gruppe.</td></tr>'}</tbody></table></div></section>`;
+            return `<section class="participant-group"><h3>${roundRobin() ? 'Teilnehmer · Jeder gegen jeden' : `Gruppe ${esc(group)}`}</h3><div class="table-wrap"><table><thead><tr><th>Setz.</th><th>Name</th><th>Verein</th><th>Pass-Nr.</th><th>GD Setzliste</th><th><span class="result-sr-only">Entfernen</span></th></tr></thead><tbody>${roster.map(p=>`<tr><td>${p.seed}</td><td>${esc(formatPlayerName(p.name))}</td><td>${esc(p.club || '—')}</td><td><input type="text" maxlength="64" data-pass-seed="${p.seed}" aria-label="Passnummer ${esc(formatPlayerName(p.name))}" value="${esc(pendingPassNumbers.get(p.seed) ?? p.passNo ?? '')}"${busy ? ' disabled' : ''}><button type="button" data-save-pass="${p.seed}"${busy ? ' disabled' : ''}>Speichern</button></td><td>${esc(p.gd ?? '—')}</td><td><button type="button" class="remove-participant" data-remove-seed="${p.seed}" aria-label="${esc(formatPlayerName(p.name))} entfernen" title="Spieler entfernen"${busy ? ' disabled' : ''}>×</button></td></tr>`).join('') || '<tr><td colspan="6">Keine Spieler verbleiben in dieser Gruppe.</td></tr>'}</tbody></table></div></section>`;
         }).join('');
         $('removedParticipants').innerHTML=absentSeeds().map(seed=>`<span class="removed-participant">${esc(name(seed))} <button type="button" data-restore-seed="${seed}"${busy ? ' disabled' : ''} aria-label="${esc(name(seed))} wieder aufnehmen">Rückgängig</button></span>`).join('');
         $('removedParticipants').innerHTML+=(event.snapshot.removedParticipants || []).map(p=>`<span class="removed-participant">${esc(formatPlayerName(p.name))}${restoredParticipantIds.has(p.attendance_id) ? ' · Wiederherstellung vorgemerkt' : ''} <button type="button" data-restore-id="${esc(p.attendance_id)}"${busy ? ' disabled' : ''}>${restoredParticipantIds.has(p.attendance_id) ? 'Rückgängig' : 'Wiederherstellen'}</button></span>`).join('');
         $('attendanceChanges').hidden=removedParticipantSeeds.size===0 && !(event.snapshot.removedParticipants || []).length;
     }
+    async function saveParticipantPassNumber(seed) {
+        if(busy)return;
+        const participant=player(seed);
+        if(!participant)return;
+        const passNo=String(pendingPassNumbers.get(seed) ?? participant.passNo ?? '').trim();
+        busy=true;renderParticipantGroups();
+        try {
+            await rpc('update_result_pass_number',{p_id:eventId,p_seed:seed,p_pass_no:passNo,p_version:event.version});
+            pendingPassNumbers.delete(seed);
+            await load();notice('Passnummer gespeichert.');
+        }catch(error){failure(error);}
+        finally{busy=false;renderParticipantGroups();}
+    }
+
     function renderRemovalModes() {
         const removed=absentSeeds().length,changed=removed+restoredParticipantIds.size,count=event.snapshot.participants.length-removed+restoredParticipantIds.size;
         const previous=$('resultMode').value || event.snapshot.selectedModeCode;
@@ -396,7 +415,16 @@
             if(busy)return;
             sortingMatches=!sortingMatches;renderMatches(false);
         };
+        $('absentParticipants').oninput=e=>{
+            const seed=Number(e.target.dataset.passSeed);
+            if(busy || !player(seed))return;
+            if(e.target.value.trim()===String(player(seed).passNo || ''))pendingPassNumbers.delete(seed);
+            else pendingPassNumbers.set(seed,e.target.value);
+        };
         $('absentParticipants').onclick=e=>{
+            const save=e.target.closest('[data-save-pass]');
+            if(save){saveParticipantPassNumber(Number(save.dataset.savePass));return;}
+
             const button=e.target.closest('[data-remove-seed]');if(!button || busy)return;
             removedParticipantSeeds.add(Number(button.dataset.removeSeed));
             renderParticipantGroups();renderRemovalModes();
@@ -527,7 +555,7 @@ Zur Bestätigung bitte den vollständigen Turniernamen eingeben:`);
             }catch(error){failure(error,'accessMessage');}finally{busy=false;$('grantBtn').disabled=false;}
         };
         $('copyLinkBtn').onclick=async()=>{try{await navigator.clipboard.writeText(`${location.origin}${location.pathname}?turnier=${encodeURIComponent(eventId)}`);$('accessMessage').textContent='Link kopiert.';}catch(error){failure(new Error('Link konnte nicht kopiert werden. Bitte die Adresse aus dem Browser kopieren.'),'accessMessage');}};
-        window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+        window.addEventListener('beforeunload',e=>{if(dirty || pendingPassNumbers.size){e.preventDefault();e.returnValue='';}});
     }
     $('passwordForm').onsubmit=async e=>{
         e.preventDefault();const password=$('newPassword').value;
