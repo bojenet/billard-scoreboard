@@ -1,3 +1,4 @@
+import { readCalendar } from "../_shared/nbv-calendar-store.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -31,6 +32,8 @@ type CalendarRequest = {
 };
 
 const NBV_DISCIPLINES: Record<string, string> = {
+  "33": "5-Kegel",
+  "57": "BK2K",
   "56": "Biathlon",
   "36": "Billard Kegeln",
   "9": "Cadre 35/2",
@@ -81,89 +84,6 @@ function createEventId(date: string, title: string) {
     .replace(/[^a-z0-9-]+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
-}
-
-function buildSourceUrl(season: string, disciplineId: string) {
-  return `https://www.ndbv.de/sb_meisterschaft.php?p=20--${season}---${disciplineId}-1--100000--`;
-}
-
-function delay(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function isRetryableFetchError(error: unknown) {
-  const message = error instanceof Error ? error.message : String(error);
-  return /refused stream|http2 error|sendrequest|connection reset|network|tempor/i.test(message);
-}
-
-async function fetchHtml(url: string): Promise<string> {
-  const response = await fetch(url);
-
-  if (!response.ok) {
-    throw new Error(`NBV request failed with HTTP ${response.status}`);
-  }
-
-  return await response.text();
-}
-
-async function fetchHtmlWithRetry(url: string, maxAttempts = 4) {
-  let lastError: unknown;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    try {
-      return await fetchHtml(url);
-    } catch (error) {
-      lastError = error;
-      if (attempt >= maxAttempts || !isRetryableFetchError(error)) {
-        throw error;
-      }
-      await delay(250 * attempt);
-    }
-  }
-
-  throw lastError instanceof Error ? lastError : new Error(String(lastError));
-}
-
-function parseListing(
-  html: string,
-  disciplineId: string,
-  disciplineLabel: string,
-): CalendarEvent[] {
-  const result: CalendarEvent[] = [];
-  const rowRegex = /<tr class='(?:odd|even)'>[\s\S]*?<td class='bb1' align='center'>\d+<\/td><td class='bb1' align='center'>([^<]+)<\/td><td class='bb1'[^>]*><a href='([^']+)'[^>]*title='([^']+)'[\s\S]*?<\/a><br>([\s\S]*?)<\/td>/gi;
-  let match: RegExpExecArray | null;
-
-  while ((match = rowRegex.exec(html)) !== null) {
-    const date = parseGermanDateToIso(match[1]);
-    const link = new URL(match[2], "https://www.ndbv.de/").toString();
-    const title = stripTags(match[3]);
-    const location = stripTags(match[4]);
-    if (!date || !title) continue;
-    result.push({
-      id: `${createEventId(date, title)}-${disciplineId}`,
-      date,
-      time: "",
-      title,
-      location,
-      note: "Importiert aus NBV Einzelkalender",
-      source: "nbv",
-      link,
-      disciplineId,
-      disciplineLabel,
-    });
-  }
-
-  return result;
-}
-
-async function loadDisciplineEvents(
-  season: string,
-  disciplineId: string,
-  disciplineLabel: string,
-  sourceUrl?: string,
-) {
-  const html = await fetchHtmlWithRetry(sourceUrl || buildSourceUrl(season, disciplineId));
-  return parseListing(html, disciplineId, disciplineLabel);
 }
 
 function escapeIcsText(value: string) {
@@ -407,28 +327,8 @@ Deno.serve(async (request) => {
     const failedDisciplines: Array<{ id: string; label: string; message: string }> = [];
     const manualEventsFromUrl = decodeManualEvents(body?.manual || url.searchParams.get("manual"));
 
-    for (const [index, discipline] of disciplines.entries()) {
-      try {
-        const disciplineEvents = await loadDisciplineEvents(
-          season,
-          discipline.id,
-          discipline.label,
-          index === 0 && sourceUrl ? sourceUrl : undefined,
-        );
-        events.push(...disciplineEvents);
-      } catch (error) {
-        failedDisciplines.push({
-          id: discipline.id,
-          label: discipline.label,
-          message: error instanceof Error ? error.message : String(error),
-        });
-      }
-      await delay(120);
-    }
-
-    if (!events.length && failedDisciplines.length) {
-      throw new Error(`NBV-ICS-Abruf fehlgeschlagen: ${failedDisciplines[0].label} - ${failedDisciplines[0].message}`);
-    }
+    const stored = await readCalendar(season, disciplines.map(d => d.id));
+    events.push(...stored.flatMap(row => row.events));
 
     const selectedDisciplineId = disciplines.length === 1 ? disciplines[0].id : "";
     let manualEvents: CalendarEvent[] = [];

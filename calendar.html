@@ -1097,7 +1097,7 @@
             <div id="calendarActions" class="feed-actions" style="display:none;">
                 <button id="planningEventOpenBtn" class="btn btn-primary" type="button" onclick="openPlanningEventModal()" style="display:none;">Planungstermin anlegen</button>
                 <button id="manualEventOpenBtn" class="btn btn-save" type="button" onclick="openManualEventModal()" style="display:none;">Manuellen Termin anlegen</button>
-                <button id="calendarRefreshBtn" class="btn btn-primary" type="button" onclick="refreshCalendar()" style="display:none;">NBV Termine laden</button>
+                <button id="calendarRefreshBtn" class="btn btn-primary" type="button" onclick="refreshCalendar({ refreshSource: true })" style="display:none;">NBV jetzt aktualisieren</button>
                 <button id="calendarFeedCopyBtn" class="btn btn-secondary" type="button" onclick="copyCalendarFeedUrl()" style="display:none;">ICS URL kopieren</button>
                 <a id="calendarFeedLink" class="btn btn-primary" href="#" target="_blank" rel="noreferrer" style="display:none;">ICS abonnieren</a>
                 <button id="calendarExcelExportBtn" class="btn btn-secondary" type="button" onclick="exportFilteredCalendarToExcel()" style="display:none;">Excel Export</button>
@@ -6367,6 +6367,7 @@
                 const { data, error } = await supabaseClient.functions.invoke("get-nbv-calendar", {
                     body: {
                         season: sourceSeason,
+                        refresh: true,
                         disciplines
                     }
                 });
@@ -6448,6 +6449,7 @@
                 const { data, error } = await supabaseClient.functions.invoke("get-nbv-calendar", {
                     body: {
                         season: currentCalendarSeason || DEFAULT_NBV_CALENDAR_SEASON,
+                        refresh: options.refreshSource === true,
                         disciplines
                     }
                 });
@@ -6461,8 +6463,12 @@
                 const failedDisciplines = Array.isArray(data?.failedDisciplines) ? data.failedDisciplines : [];
                 if (failedDisciplines.length) {
                     showCalendarMessage(`${failedDisciplines.length} Disziplin${failedDisciplines.length === 1 ? "" : "en"} konnten nicht geladen werden. Die übrigen Termine werden angezeigt.`, "error");
+                } else if (data?.missingDisciplines?.length) {
+                    showCalendarMessage("Für einige Disziplinen fehlt ein gespeicherter Stand. Bitte den NBV-Kalender manuell aktualisieren.", "error");
                 } else {
-                    showCalendarMessage("NBV-Termine wurden aktualisiert.", "ok");
+                    const dates = (data?.snapshots || []).map(row => row.fetchedAt).filter(Boolean).sort();
+                    const stand = dates.length ? ` Stand: ${new Date(dates[0]).toLocaleString("de-DE")}.` : "";
+                    showCalendarMessage(options.refreshSource ? "NBV-Termine wurden aktualisiert." : `Gespeicherte NBV-Termine geladen.${stand}`, "ok");
                 }
             } catch (error) {
                 console.warn("Kalender konnte nicht geladen werden:", error);

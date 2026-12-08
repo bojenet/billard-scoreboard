@@ -1,3 +1,5 @@
+import { calendarStore, readCalendar, canRefreshCalendar } from "../_shared/nbv-calendar-store.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -18,6 +20,7 @@ type CalendarEvent = {
 };
 
 type CalendarRequest = {
+  refresh?: boolean;
   sourceUrl?: string;
   disciplineId?: string;
   disciplineLabel?: string;
@@ -81,7 +84,12 @@ function isRetryableFetchError(error: unknown) {
 }
 
 async function fetchHtml(url: string, attempt = 1): Promise<string> {
-  const response = await fetch(url);
+  const target = new URL(url);
+  if (!["ndbv.de", "www.ndbv.de"].includes(target.hostname) || target.protocol !== "https:" || target.pathname !== "/sb_meisterschaft.php") {
+    throw new Error("Ungültige NBV-Kalenderquelle.");
+  }
+  console.info("nbv-calendar-fetch", { url, attempt });
+  const response = await fetch(url, { redirect: "error" });
 
   if (!response.ok) {
     throw new Error(`NBV request failed with HTTP ${response.status}`);
@@ -161,6 +169,21 @@ Deno.serve(async (request) => {
           label: String(body?.disciplineLabel || "Freie Partie (kleines Billard)").trim(),
         }];
 
+    if (!body.refresh) {
+      const rows = await readCalendar(season, requestedDisciplines.map(d => String(d.id)));
+      return new Response(JSON.stringify({
+        events: rows.flatMap(row => row.events), season, cached: true,
+        snapshots: rows.map(row => ({ disciplineId: row.discipline_id, fetchedAt: row.fetched_at })),
+        missingDisciplines: requestedDisciplines.filter(d => !rows.some(row => row.discipline_id === String(d.id))),
+        failedDisciplines: [],
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    if (!await canRefreshCalendar(request)) {
+      return new Response(JSON.stringify({ message: "Keine Berechtigung zur NBV-Aktualisierung." }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const events: CalendarEvent[] = [];
     const failedDisciplines: Array<{ id: string; label: string; message: string }> = [];
 
@@ -174,6 +197,10 @@ Deno.serve(async (request) => {
           disciplineLabel,
           index === 0 && body?.sourceUrl ? String(body.sourceUrl).trim() : undefined,
         );
+        const { error } = await calendarStore().from("nbv_calendar_snapshots").upsert({
+          season, discipline_id: disciplineId, events: disciplineEvents, fetched_at: new Date().toISOString(),
+        });
+        if (error) throw error;
         events.push(...disciplineEvents);
       } catch (error) {
         failedDisciplines.push({
@@ -185,10 +212,9 @@ Deno.serve(async (request) => {
       await delay(120);
     }
 
-    if (!events.length && failedDisciplines.length) {
-      throw new Error(`NBV-Abruf fehlgeschlagen: ${failedDisciplines[0].label} - ${failedDisciplines[0].message}`);
-    }
-
+    // Keep the last successful snapshot for disciplines whose refresh failed.
+    const stored = await readCalendar(season, requestedDisciplines.map(d => String(d.id)));
+    events.splice(0, events.length, ...stored.flatMap(row => row.events));
     events.sort((left, right) => {
       const leftKey = `${left.date} ${left.title}`;
       const rightKey = `${right.date} ${right.title}`;
