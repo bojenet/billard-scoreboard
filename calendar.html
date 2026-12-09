@@ -1275,6 +1275,7 @@
                             </div>
                         </div>
                         <div class="button-row" style="margin-top:10px;">
+                            <button class="btn btn-secondary" type="button" onclick="openFreeEmail('', '')">E-Mail ohne PDF</button>
                             <button id="invitationTestEmailButton" class="btn btn-secondary" type="button" onclick="sendInvitationTestEmail()">Testmail senden</button>
                         </div>
                         <div id="invitationTestEmailResult" class="admin-settings-meta"></div>
@@ -1389,6 +1390,27 @@
         </div>
     </div>
 
+    <div id="freeEmailModal" class="modal-backdrop" style="z-index:30001" onclick="if(event.target === this) closeFreeEmail()">
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="freeEmailTitle">
+            <h2 id="freeEmailTitle">E-Mail ohne PDF</h2>
+            <p>Versand an den aktiven Einladungsverteiler mit den hinterlegten An-, CC- und BCC-Einstellungen. Einladung und Versandstatus bleiben unverändert.</p>
+            <div class="editor-section">
+                <label class="field-title" for="freeEmailSubject">Betreff</label>
+                <input id="freeEmailSubject" maxlength="200" type="text">
+                <label class="field-title" for="freeEmailText">Nachricht</label>
+                <textarea id="freeEmailText" maxlength="20000" rows="10" placeholder="Hier deine Nachricht eingeben …"></textarea>
+                <label class="field-title" for="freeEmailTestAddress">Test-E-Mail-Adresse</label>
+                <input id="freeEmailTestAddress" type="email" placeholder="name@example.de">
+                <div id="freeEmailMessage" class="modal-message" hidden aria-live="polite"></div>
+            </div>
+            <div class="button-row">
+                <button class="btn btn-secondary" type="button" onclick="closeFreeEmail()">Schließen</button>
+                <button id="freeEmailTestButton" class="btn btn-secondary" type="button" onclick="sendFreeEmail(true)">Testmail senden</button>
+                <button id="freeEmailSendButton" class="btn btn-primary" type="button" onclick="sendFreeEmail(false)">An Verteiler senden</button>
+            </div>
+        </div>
+    </div>
+
     <div id="invitationEditorModal" class="modal-backdrop" onclick="handleInvitationEditorBackdrop(event)">
         <div class="modal-card wide" onclick="event.stopPropagation()">
             <div class="modal-head">
@@ -1472,6 +1494,7 @@
                 </div>
                 <div class="editor-section">
                     <h3>E-Mail Versand</h3>
+                    <button class="btn btn-secondary" type="button" onclick="openFreeEmailFromEditor()">E-Mail ohne PDF</button>
                     <label style="display:flex;align-items:center;gap:8px;margin-bottom:10px;cursor:pointer;">
                         <input id="invitationEditorEmailUpdate" type="checkbox" style="width:auto;min-height:0;" onchange="updateInvitationDraftField('emailUpdate', this.checked)">
                         <span>Als Update versenden – Betreff beginnt mit „UPDATE:“</span>
@@ -5654,6 +5677,73 @@
             }
         }
 
+        let freeEmailEventId = "";
+        let freeEmailBusy = false;
+        let freeEmailReturnFocus = null;
+
+        function openFreeEmail(eventId, title) {
+            if (!hasAdminCenterAccessFlag) {
+                showCalendarMessage("Für freie E-Mails ist der Zugang zum Admin-Center erforderlich.", "error");
+                return;
+            }
+            freeEmailEventId = eventId || "";
+            freeEmailReturnFocus = document.activeElement;
+            document.getElementById("freeEmailSubject").value = title ? `Hinweis: ${title}` : "";
+            document.getElementById("freeEmailText").value = "";
+            setModalMessage("freeEmailMessage", "", "");
+            document.getElementById("freeEmailModal").classList.add("open");
+            document.getElementById("freeEmailSubject").focus();
+        }
+
+        function openFreeEmailForEvent(eventId) {
+            const event = getAllEvents().find(item => item.id === eventId);
+            if (event) openFreeEmail(event.id, event.title);
+        }
+
+        function openFreeEmailFromEditor() {
+            if (currentInvitationDraft) openFreeEmail(currentInvitationDraft.eventId || currentInvitationDraft.sourceUrl, currentInvitationDraft.title);
+        }
+
+        function closeFreeEmail() {
+            if (freeEmailBusy) return;
+            document.getElementById("freeEmailModal").classList.remove("open");
+            freeEmailReturnFocus?.focus();
+        }
+
+        async function sendFreeEmail(testOnly) {
+            if (freeEmailBusy || !hasAdminCenterAccessFlag) return;
+            const subject = document.getElementById("freeEmailSubject").value.trim();
+            const text = document.getElementById("freeEmailText").value.trim();
+            const testEmail = document.getElementById("freeEmailTestAddress").value.trim();
+            if (!subject || !text) {
+                setModalMessage("freeEmailMessage", "Bitte Betreff und Nachricht eingeben.", "error");
+                return;
+            }
+            if (testOnly && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testEmail)) {
+                setModalMessage("freeEmailMessage", "Bitte eine gültige Test-E-Mail-Adresse eingeben.", "error");
+                return;
+            }
+            if (!testOnly && !window.confirm("Diese Nachricht ohne PDF jetzt an den aktiven Einladungsverteiler senden?")) return;
+            freeEmailBusy = true;
+            const buttons = ["freeEmailTestButton", "freeEmailSendButton"].map(id => document.getElementById(id));
+            buttons.forEach(button => button.disabled = true);
+            setModalMessage("freeEmailMessage", "E-Mail wird versendet …", "ok");
+            try {
+                const { data, error } = await supabaseClient.functions.invoke("send-nbv-invitation-reminders", {
+                    body: { freeMessage: { subject, text, eventId: freeEmailEventId }, ...(testOnly ? { testEmail } : {}) }
+                });
+                if (error) throw error;
+                if (!data?.ok) throw new Error(data?.error || "Versand fehlgeschlagen.");
+                setModalMessage("freeEmailMessage", data.warning || (testOnly ? `Testmail wurde nur an ${testEmail} gesendet.` : `E-Mail ohne PDF an ${data.recipientCount} Empfänger gesendet.`), data.warning ? "error" : "ok");
+                if (!testOnly) document.getElementById("freeEmailText").value = "";
+            } catch (error) {
+                setModalMessage("freeEmailMessage", `Versand konnte nicht bestätigt werden. Vor erneutem Versand den Postausgang prüfen. ${getErrorMessage(error, "Unbekannter Fehler")}`, "error");
+            } finally {
+                freeEmailBusy = false;
+                buttons.forEach(button => button.disabled = false);
+            }
+        }
+
         async function sendInvitationPdfFromEditor() {
             if (!isCalendarAdmin || !supportsInvitationSending || !currentInvitationDraft) return;
             const targetValidation = getInvitationPlayingTargetValidation(currentInvitationDraft);
@@ -6110,6 +6200,7 @@
                                                                 </div>
                                                             ` : isCalendarAdmin && event.link && event.source !== "manual" && event.source !== "planning" ? `
                                                                 <div class="event-actions">
+                                                                    <button class="mini-btn" type="button" data-event-id="${escapeHtml(event.id)}" onclick="openFreeEmailForEvent(this.dataset.eventId)">E-Mail ohne PDF</button>
                                                                     <button class="mini-btn pdf" type="button" onclick="createNbvInvitationPdf('${escapeHtml(event.id)}')">Einladung vorbereiten</button>
                                                                     <button class="mini-btn" type="button" data-event-id="${escapeHtml(event.id)}" onclick="openCalendarResultEntry(this.dataset.eventId)">Ergebnisse erfassen</button>
                                                                     <button class="mini-btn" type="button" onclick="sendNbvInvitationEmail('${escapeHtml(event.id)}')">Ausschreibung versenden</button>
@@ -6859,6 +6950,7 @@
         }
 
         document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && document.getElementById("freeEmailModal").classList.contains("open")) { closeFreeEmail(); return; }
             if (event.key === "Escape") {
                 closeManualEventModal();
                 closePlanningEventModal();

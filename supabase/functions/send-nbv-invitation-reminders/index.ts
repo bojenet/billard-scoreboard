@@ -65,6 +65,7 @@ type InvitationDetails = {
 };
 
 type RequestPayload = {
+  freeMessage?: { subject?: string; text?: string; eventId?: string };
   dryRun?: boolean;
   limit?: number;
   reminderId?: string;
@@ -865,7 +866,7 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: "service-role-missing" }, 500);
     }
     const payload = await request.json().catch(() => ({})) as RequestPayload;
-    await assertInvocationAllowed(request, supabaseUrl, serviceRoleKey, Boolean(payload.testEmail));
+    await assertInvocationAllowed(request, supabaseUrl, serviceRoleKey, Boolean(payload.testEmail || payload.freeMessage));
     const dryRun = Boolean(payload.dryRun);
     const requestedReminderId = cleanText(payload.reminderId);
     const testEmail = normalizeEmail(payload.testEmail);
@@ -877,6 +878,42 @@ Deno.serve(async (request) => {
     const adminClient = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+
+    // Free messages are independent of reminders, PDF generation and calendar sync.
+    if (payload.freeMessage) {
+      const subject = String(payload.freeMessage.subject || "").trim();
+      const text = String(payload.freeMessage.text || "").trim();
+      if (!subject || subject.length > 200 || /[\r\n]/.test(subject) || !text || text.length > 20000 || dryRun) {
+        return jsonResponse({ error: "Bitte Betreff (max. 200 Zeichen) und Nachricht (max. 20.000 Zeichen) eingeben." }, 400);
+      }
+      const { data: rows, error } = await adminClient.from("calendar_invitation_recipients")
+        .select("email, delivery_type").eq("active", true);
+      if (error) throw error;
+      const seen = new Set<string>();
+      const recipients = (rows || []).filter(row => {
+        const email = normalizeEmail(row.email);
+        if (!email || seen.has(email)) return false;
+        seen.add(email);
+        return true;
+      });
+      const to = isTestEmail ? [testEmail] : recipients.filter(r => r.delivery_type === "to").map(r => normalizeEmail(r.email));
+      const cc = isTestEmail ? [] : recipients.filter(r => r.delivery_type === "cc").map(r => normalizeEmail(r.email));
+      const bcc = isTestEmail ? [] : recipients.filter(r => !["to", "cc"].includes(r.delivery_type)).map(r => normalizeEmail(r.email));
+      const recipientCount = to.length + cc.length + bcc.length;
+      if (!recipientCount) return jsonResponse({ error: "Keine aktiven Empfänger vorhanden." }, 400);
+      const from = Deno.env.get("INVITATION_EMAIL_FROM") || Deno.env.get("INVITATION_SMTP_USER") || Deno.env.get("RESULT_EMAIL_FROM") || Deno.env.get("SMTP_USER");
+      if (!from) throw new Error("E-Mail-Absender fehlt.");
+      const info = await buildTransport().sendMail({
+        from, to: to.length ? to : from, cc: cc.length ? cc : undefined, bcc: bcc.length ? bcc : undefined,
+        subject: `${isTestEmail ? "[TEST] " : ""}${subject}`, text,
+      });
+      const { error: logError } = await adminClient.from("calendar_free_email_logs").insert({
+        event_id: cleanText(payload.freeMessage.eventId), subject, message_text: text,
+        recipient_count: recipientCount, is_test: isTestEmail, message_id: info.messageId || "",
+      });
+      if (logError) console.error("Free email sent; logging failed", logError);
+      return jsonResponse({ ok: true, recipientCount, warning: logError ? "E-Mail versendet, Versandprotokoll konnte nicht gespeichert werden. Nicht erneut senden." : undefined });
+    }
 
     const { data: settingsData, error: settingsError } = await adminClient
       .from("calendar_settings")
