@@ -1,1373 +1,233 @@
 <!DOCTYPE html>
-<html>
+<html lang="de">
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>Neues Match</title>
-
-    <style>
-        body {
-            margin: 0;
-            font-family: Arial;
-            min-height: 100vh;
-            overflow-x: hidden;
-            overflow-y: auto;
-            background: linear-gradient(180deg, #1e1f29, #14151c);
-            color: white;
-        }
-
-        .header {
-            text-align: center;
-            padding: 18px 0 10px 0;
-            font-size: 34px;
-            font-weight: 700;
-            letter-spacing: 0.4px;
-        }
-
-
-        .container {
-            width: min(1560px, 94%);
-            margin: 0 auto;
-            display: flex;
-            flex-direction: column;
-            padding-bottom: 20px;
-        }
-
-        .players-row {
-            display: flex;
-            gap: 18px;
-            flex: 1;
-        }
-
-        .player-column {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .section {
-            background: linear-gradient(180deg, #2a2d3d, #232635);
-            padding: 18px 18px 14px;
-            border-radius: 20px;
-            margin-bottom: 12px;
-            border: 1px solid #34384f;
-            box-shadow: 0 16px 34px rgba(0, 0, 0, 0.32);
-        }
-
-        .section h3 {
-            margin-top: 0;
-            margin-bottom: 10px;
-            font-size: 24px;
-            font-weight: 700;
-            letter-spacing: 0.2px;
-        }
-
-        .player-column .field-title {
-            margin: 12px 0 8px;
-            font-weight: 700;
-            opacity: 0.94;
-            font-size: 18px;
-            line-height: 1.2;
-        }
-
-        .row {
-            display: grid;
-            grid-template-columns: 1.5fr 1fr 1.3fr;
-            gap: 12px;
-            align-items: start;
-        }
-
-        select,
-        input {
-            font-size: 17px;
-            padding: 10px 12px;
-            border-radius: 12px;
-            border: none;
-        }
-
-        input {
-            background: #f2f4fa;
-        }
-
-        .points-box {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            min-width: 0;
-        }
-
-        .points-box .field-title,
-        .max-innings-inline .field-title {
-            margin: 0 0 8px;
-        }
-
-        .setup-pair {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) 220px;
-            gap: 12px;
-            align-items: start;
-            width: 100%;
-            min-width: 0;
-        }
-
-        .max-innings-inline {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            width: 100%;
-            min-width: 0;
-        }
-
-        .quick-defaults,
-        .adjust {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .quick-defaults button,
-        .adjust button,
-        .max-adjust button {
-            padding: 8px 13px;
-            font-size: 15px;
-            font-weight: 600;
-            border: none;
-            border-radius: 8px;
-            background: #464b60;
-            color: white;
-            cursor: pointer;
-            transition: background .15s ease, transform .15s ease;
-        }
-
-        .quick-defaults button:hover,
-        .adjust button:hover,
-        .max-adjust button:hover {
-            background: #3f4fa3;
-            transform: translateY(-1px);
-        }
-
-        .max-adjust {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .btn {
-            margin-top: 0;
-            width: 100%;
-            padding: 18px;
-            font-size: 24px;
-            font-weight: 700;
-            border: none;
-            border-radius: 18px;
-            color: white;
-            cursor: pointer;
-            transition: transform .15s ease, filter .15s ease;
-        }
-
-        .btn:hover {
-            transform: translateY(-1px);
-            filter: brightness(1.06);
-        }
-
-        .btn-start {
-            background: linear-gradient(180deg, #4c62d8, #3349be);
-        }
-
-        .btn-secondary {
-            background: #3f4b93;
-        }
-
-        .btn-reset {
-            background: #4758a8;
-        }
-
-        .btn-repeat {
-            background: #5667ba;
-        }
-
-        .nav-btn {
-            margin-top: 20px;
-            padding: 10px 30px;
-            font-size: 16px;
-            background: #444;
-            border: none;
-            border-radius: 10px;
-            color: white;
-            cursor: pointer;
-        }
-
-        /* TOUCH SELECTS */
-
-        .touch-player-select,
-        .touch-select {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-
-        .touch-player-btn,
-        .touch-select-btn {
-            background: #444a5f;
-            padding: 12px 16px;
-            border-radius: 12px;
-            font-size: 17px;
-            font-weight: 600;
-            cursor: pointer;
-            border: 1px solid #4e556f;
-            transition: background .15s ease, border-color .15s ease;
-        }
-
-        .touch-player-btn.active,
-        .touch-select-btn.active {
-            background: #3f4fa3;
-            border-color: #6c7ee2;
-            font-weight: 700;
-        }
-
-        .button-row-bottom {
-            display: flex;
-            gap: 20px;
-            margin-top: 18px;
-            margin-bottom: 10px;
-        }
-
-        .form-message {
-            min-height: 22px;
-            font-size: 16px;
-            text-align: center;
-            opacity: .92;
-            margin-bottom: 8px;
-        }
-
-        .form-message.error {
-            color: #ffb3b3;
-        }
-
-        .form-message.ok {
-            color: #b7f7c7;
-        }
-
-        .obs-box {
-            display: none;
-            margin-top: 14px;
-            padding: 16px 18px;
-            border-radius: 18px;
-            background: linear-gradient(180deg, #263056, #202746);
-            border: 1px solid #3b4a85;
-            box-shadow: 0 14px 28px rgba(0, 0, 0, 0.24);
-        }
-
-        .obs-box.visible {
-            display: block;
-        }
-
-        .obs-title {
-            font-size: 20px;
-            font-weight: 700;
-            margin-bottom: 8px;
-        }
-
-        .obs-sub {
-            font-size: 14px;
-            opacity: 0.8;
-            margin-bottom: 12px;
-        }
-
-        .obs-link {
-            width: 100%;
-            box-sizing: border-box;
-            font-size: 14px;
-            padding: 12px 14px;
-            border-radius: 12px;
-            border: 1px solid #495891;
-            background: #11182f;
-            color: #f3f5ff;
-            margin-bottom: 12px;
-        }
-
-        .obs-actions {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-        }
-
-        .obs-actions button {
-            padding: 10px 16px;
-            border-radius: 12px;
-            border: none;
-            background: #4657ab;
-            color: white;
-            font-size: 15px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-
-        .obs-actions button:hover {
-            filter: brightness(1.08);
-        }
-
-        .control-mode-wrapper {
-            display: flex;
-            gap: 20px;
-            margin: 14px 0 10px 0;
-        }
-
-        .display-table-wrapper {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 12px;
-            margin: 14px 0 10px 0;
-        }
-
-        .mode-card {
-            flex: 1;
-            background: linear-gradient(180deg, #2e3142, #262a3a);
-            padding: 16px 18px;
-            border-radius: 16px;
-            cursor: pointer;
-            transition: .2s ease;
-            border: 2px solid #3b4060;
-        }
-
-        .mode-card:hover {
-            background: #32374e;
-        }
-
-        .mode-card.active {
-            border: 2px solid #5c73ee;
-            background: linear-gradient(180deg, #38406a, #2d3562);
-        }
-
-        .display-card {
-            background: linear-gradient(180deg, #2e3142, #262a3a);
-            padding: 14px 16px;
-            border-radius: 16px;
-            cursor: pointer;
-            transition: .2s ease;
-            border: 2px solid #3b4060;
-        }
-
-        .display-card.active {
-            border-color: #5c73ee;
-            background: linear-gradient(180deg, #38406a, #2d3562);
-        }
-
-        .mode-title {
-            font-size: 20px;
-            font-weight: 600;
-            margin-bottom: 6px;
-        }
-
-        .mode-sub {
-            font-size: 14px;
-            opacity: .7;
-        }
-
-        .max-innings-inline input {
-            width: 100%;
-            box-sizing: border-box;
-        }
-
-        .max-innings-inline input[readonly] {
-            opacity: 0.72;
-            cursor: not-allowed;
-        }
-
-        @media (max-width: 1320px) {
-            .setup-pair {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        @media (max-width: 1180px) {
-            .header {
-                font-size: 28px;
-            }
-
-            .players-row {
-                flex-direction: column;
-            }
-
-            .button-row-bottom {
-                flex-direction: column;
-            }
-
-            .control-mode-wrapper {
-                flex-direction: column;
-            }
-
-            .display-table-wrapper {
-                grid-template-columns: 1fr;
-            }
-
-            .max-innings-inline {
-                width: 100%;
-            }
-        }
-
-        @media (max-width: 640px) {
-            body {
-                background: #161822;
-            }
-
-            .header {
-                padding: 14px 14px 8px;
-                font-size: 24px;
-                line-height: 1.1;
-            }
-
-            .container {
-                width: auto;
-                margin: 0;
-                padding: 0 12px calc(18px + env(safe-area-inset-bottom));
-            }
-
-            .players-row {
-                gap: 10px;
-            }
-
-            .section {
-                padding: 14px;
-                border-radius: 16px;
-                margin-bottom: 10px;
-                box-shadow: 0 10px 24px rgba(0, 0, 0, 0.24);
-            }
-
-            .section h3 {
-                font-size: 22px;
-                margin-bottom: 12px;
-            }
-
-            .player-column .field-title {
-                margin: 14px 0 8px;
-                font-size: 17px;
-            }
-
-            .touch-player-select,
-            .touch-select {
-                display: grid;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 8px;
-            }
-
-            .touch-player-btn,
-            .touch-select-btn {
-                min-height: 44px;
-                padding: 10px 8px;
-                border-radius: 11px;
-                font-size: 14px;
-                line-height: 1.15;
-                text-align: center;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                white-space: normal;
-            }
-
-            .setup-pair {
-                grid-template-columns: 1fr;
-                gap: 12px;
-                margin-top: 14px !important;
-            }
-
-            select,
-            input {
-                width: 100%;
-                min-height: 44px;
-                box-sizing: border-box;
-                font-size: 16px;
-                border-radius: 12px;
-            }
-
-            #player1,
-            #player2,
-            #discipline1,
-            #discipline2 {
-                display: block !important;
-                appearance: auto;
-                background: #f2f4fa;
-                color: #111827;
-                margin-bottom: 6px;
-            }
-
-            .touch-player-select,
-            .touch-select {
-                display: none !important;
-            }
-
-            .quick-defaults {
-                display: grid;
-                grid-template-columns: repeat(5, minmax(0, 1fr));
-                gap: 7px;
-            }
-
-            .adjust {
-                display: grid;
-                grid-template-columns: repeat(4, minmax(0, 1fr));
-                gap: 7px;
-            }
-
-            .max-adjust {
-                display: grid;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 7px;
-            }
-
-            .quick-defaults button,
-            .adjust button,
-            .max-adjust button {
-                min-height: 38px;
-                padding: 8px 4px;
-                font-size: 14px;
-                border-radius: 9px;
-            }
-
-            .control-mode-wrapper {
-                gap: 10px;
-                margin: 10px 0 12px;
-            }
-
-            .display-table-wrapper {
-                gap: 10px;
-                margin: 10px 0 12px;
-            }
-
-            .mode-card {
-                padding: 14px;
-                border-radius: 14px;
-            }
-
-            .display-card {
-                padding: 14px;
-                border-radius: 14px;
-            }
-
-            .mode-title {
-                font-size: 18px;
-            }
-
-            .mode-sub {
-                font-size: 14px;
-            }
-
-            .button-row-bottom {
-                position: sticky;
-                bottom: 0;
-                z-index: 50;
-                display: grid;
-                grid-template-columns: repeat(3, minmax(0, 1fr));
-                gap: 8px;
-                margin: 12px -12px 0;
-                padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-                background: linear-gradient(180deg, rgba(22, 24, 34, 0), #161822 24%);
-                backdrop-filter: blur(10px);
-            }
-
-            .btn {
-                padding: 13px 8px;
-                min-height: 48px;
-                border-radius: 13px;
-                font-size: 15px;
-                line-height: 1.1;
-            }
-
-            .btn-start {
-                grid-column: 1 / -1;
-                font-size: 18px;
-            }
-
-            .form-message {
-                font-size: 14px;
-                margin-top: 8px;
-            }
-
-            .obs-box {
-                padding: 14px;
-                border-radius: 14px;
-            }
-
-            .obs-actions {
-                display: grid;
-                grid-template-columns: 1fr;
-            }
-        }
-
-        @media (max-width: 380px) {
-            .quick-defaults {
-                grid-template-columns: repeat(3, minmax(0, 1fr));
-            }
-
-            .button-row-bottom {
-                grid-template-columns: 1fr;
-            }
-        }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0b1024">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Scoreboard App">
+    <link rel="manifest" href="/manifest-club.json">
+    <link rel="icon" href="/assets/club-mobile-icon-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="/assets/club-mobile-icon-192.png">
+    <title>Match · Billard Studio Slim</title>
+    <link rel="stylesheet" href="assets/warmup_timer.css">
+    <link rel="stylesheet" href="assets/scoreboard_app.css">
 </head>
 
 <body>
+    <section id="scoreboardLoading" class="pin-gate panel" role="status" aria-live="polite">
+        <img class="pin-logo" src="/assets/club-mobile-icon-192.png" alt="Scoreboard App">
+        <h1>Billard Studio Slim</h1>
+        <p>App wird geladen…</p>
+    </section>
 
-    <div class="header">Neues Match</div>
+    <section id="scoreboardPinGate" class="pin-gate panel hidden">
+        <img class="pin-logo" src="/assets/club-mobile-icon-192.png" alt="Scoreboard App">
+        <h1>Billard Studio Slim</h1>
+        <p>Bitte Namen und den sechsstelligen Vereins-PIN eingeben.<br>Das Gerät bleibt anschließend angemeldet.</p>
+        <label for="scoreboardDeviceName">Name</label>
+        <input id="scoreboardDeviceName" class="device-name-input" type="text" maxlength="100" autocomplete="name" placeholder="z. B. Max Mustermann">
+        <label for="scoreboardPinInput">Vereins-PIN</label>
+        <input id="scoreboardPinInput" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" aria-label="Vereins-PIN">
+        <button id="scoreboardPinButton" class="pin-submit" type="button" onclick="loginWithScoreboardPin()">Scoreboard App öffnen</button>
+        <div id="scoreboardPinMessage" class="message"></div>
+    </section>
 
-    <div class="container">
+    <main id="scoreboardApp" class="app hidden">
+        <div class="topbar">
+            <h1>Billard Studio Slim</h1>
+            <div class="topbar-actions">
+                <button id="newMatchBtn" class="ghost hidden" type="button" onclick="newMatch()">Neu</button>
+                <button class="ghost" type="button" onclick="logoutScoreboardApp()">Abmelden</button>
+            </div>
+        </div>
 
-        <div class="players-row">
-
-            <!-- ================= SPIELER 1 ================= -->
-            <div class="section player-column">
-
-                <h3>Spieler 1</h3>
-
-                <!-- PLAYER -->
-                <select id="player1" style="display:none;"></select>
-                <div id="touchPlayer1" class="touch-player-select"></div>
-
-                <div style="margin-top:14px;">
-                    <div class="field-title">Disziplin</div>
-                    <select id="discipline1" style="display:none;">
-                        <option value="">Disziplin wählen</option>
-                        <option value="Freie Partie">Freie Partie</option>
-                        <option value="Freie Partie 2x">Freie Partie 2x</option>
-                        <option value="Cadre 35/2">Cadre 35/2</option>
-                        <option value="Cadre 52/2">Cadre 52/2</option>
-                        <option value="Cadre 47/2">Cadre 47/2</option>
-                        <option value="Cadre 47/1">Cadre 47/1</option>
-                        <option value="Cadre 71/2">Cadre 71/2</option>
-                        <option value="Einband">Einband</option>
-                        <option value="Dreiband">Dreiband</option>
-                        <option value="Birilli">Birilli</option>
-                    </select>
-                    <div id="touchDiscipline1" class="touch-select"></div>
-                </div>
-
-                <!-- POINTS -->
-                <div class="setup-pair" style="margin-top:16px;">
-                    <div class="points-box">
-
-                        <div class="field-title">Zielpunkte</div>
-
-                        <input type="number" id="target1" value="">
-
-                        <div class="quick-defaults">
-                            <button type="button" onclick="setTarget('target1',50)">50</button>
-                            <button type="button" onclick="setTarget('target1',100)">100</button>
-                            <button type="button" onclick="setTarget('target1',150)">150</button>
-                            <button type="button" onclick="setTarget('target1',200)">200</button>
-                            <button type="button" onclick="setTarget('target1',300)">300</button>
-                        </div>
-
-                        <div class="adjust">
-                            <button type="button" onclick="adjustTarget('target1', -10)">-10</button>
-                            <button type="button" onclick="adjustTarget('target1', -1)">-1</button>
-                            <button type="button" onclick="adjustTarget('target1', 1)">+1</button>
-                            <button type="button" onclick="adjustTarget('target1', 10)">+10</button>
-                        </div>
-                    </div>
-                    <div class="max-innings-inline">
-                        <div class="field-title">Maximale Aufnahmen</div>
-                        <input type="number" id="maxInnings1" value="15" min="1" oninput="syncMaxInnings(this.value)">
-                        <div class="max-adjust">
-                            <button type="button" onclick="adjustMaxInnings(-5)">-5</button>
-                            <button type="button" onclick="adjustMaxInnings(5)">+5</button>
-                        </div>
-                    </div>
-                </div>
-
+        <section id="setupView" class="panel grid">
+            <div id="activeTablesPanel" class="active-tables hidden">
+                <h2 class="active-tables-title">Laufende Partien</h2>
+                <div id="activeTableMatches" class="table-match-list"></div>
             </div>
 
-
-            <!-- ================= SPIELER 2 ================= -->
-            <div class="section player-column">
-
-                <h3>Spieler 2</h3>
-
-                <!-- PLAYER -->
-                <select id="player2" style="display:none;"></select>
-                <div id="touchPlayer2" class="touch-player-select"></div>
-
-                <div style="margin-top:14px;">
-                    <div class="field-title">Disziplin</div>
-                    <select id="discipline2" style="display:none;">
-                        <option value="">Disziplin wählen</option>
-                        <option value="Freie Partie">Freie Partie</option>
-                        <option value="Freie Partie 2x">Freie Partie 2x</option>
-                        <option value="Cadre 35/2">Cadre 35/2</option>
-                        <option value="Cadre 52/2">Cadre 52/2</option>
-                        <option value="Cadre 47/2">Cadre 47/2</option>
-                        <option value="Cadre 47/1">Cadre 47/1</option>
-                        <option value="Cadre 71/2">Cadre 71/2</option>
-                        <option value="Einband">Einband</option>
-                        <option value="Dreiband">Dreiband</option>
-                        <option value="Birilli">Birilli</option>
-                    </select>
-                    <div id="touchDiscipline2" class="touch-select"></div>
+            <div class="field">
+                <div class="segmented" id="displayButtons">
+                    <button type="button" data-table="tisch1" class="active" onclick="selectDisplay('tisch1')">MB1</button>
+                    <button type="button" data-table="tisch2" onclick="selectDisplay('tisch2')">MB2</button>
+                    <button type="button" data-table="mb3" onclick="selectDisplay('mb3')">MB3</button>
+                    <button type="button" data-table="mb4" onclick="selectDisplay('mb4')">MB4</button>
+                    <button type="button" data-table="tb1" onclick="selectDisplay('tb1')">TB1</button>
+                    <button type="button" data-table="tb2" onclick="selectDisplay('tb2')">TB2</button>
+                    <button type="button" data-table="tb3" onclick="selectDisplay('tb3')">TB3</button>
+                    <button type="button" data-table="tb4" onclick="selectDisplay('tb4')">TB4</button>
                 </div>
+                <input id="displayTable" type="hidden" value="tisch1">
+            </div>
 
-                <!-- POINTS -->
-                <div class="setup-pair" style="margin-top:16px;">
-                    <div class="points-box">
+            <div class="grid two">
+                <div class="field">
+                    <label for="clubFilter1">Verein</label>
+                    <select id="clubFilter1" onchange="applyPlayerFilters()"></select>
+                    <label for="player1">Spieler 1</label>
+                    <select id="player1"></select>
+                    <input id="temporaryPlayer1" type="text" autocomplete="off" placeholder="Name eingeben">
+                </div>
+                <div class="field">
+                    <label for="clubFilter2">Verein</label>
+                    <select id="clubFilter2" onchange="applyPlayerFilters()"></select>
+                    <label for="player2">Spieler 2</label>
+                    <select id="player2"></select>
+                    <input id="temporaryPlayer2" type="text" autocomplete="off" placeholder="Name eingeben">
+                </div>
+            </div>
 
-                        <div class="field-title">Zielpunkte</div>
+            <button class="swap-players-btn" type="button" onclick="swapSetupPlayers()" aria-label="Spieler tauschen" title="Spieler tauschen">⇄</button>
 
-                        <input type="number" id="target2" value="">
+            <div class="grid two">
+                <div class="field">
+                    <label for="discipline1">Disziplin 1</label>
+                    <select id="discipline1"></select>
+                </div>
+                <div class="field">
+                    <label for="discipline2">Disziplin 2</label>
+                    <select id="discipline2"></select>
+                </div>
+            </div>
 
-                        <div class="quick-defaults">
-                            <button type="button" onclick="setTarget('target2',50)">50</button>
-                            <button type="button" onclick="setTarget('target2',100)">100</button>
-                            <button type="button" onclick="setTarget('target2',150)">150</button>
-                            <button type="button" onclick="setTarget('target2',200)">200</button>
-                            <button type="button" onclick="setTarget('target2',300)">300</button>
-                        </div>
+            <div class="grid two">
+                <div class="field">
+                    <label for="target1">Punkte 1</label>
+                    <input id="target1" type="number" inputmode="numeric" min="1" value="40">
+                </div>
+                <div class="field">
+                    <label for="target2">Punkte 2</label>
+                    <input id="target2" type="number" inputmode="numeric" min="1" value="40">
+                </div>
+            </div>
 
-                        <div class="adjust">
-                            <button type="button" onclick="adjustTarget('target2', -10)">-10</button>
-                            <button type="button" onclick="adjustTarget('target2', -1)">-1</button>
-                            <button type="button" onclick="adjustTarget('target2', 1)">+1</button>
-                            <button type="button" onclick="adjustTarget('target2', 10)">+10</button>
-                        </div>
+            <div class="field">
+                <label for="maxInnings">Maximale Aufnahmen</label>
+                <input id="maxInnings" type="number" inputmode="numeric" min="1" value="60">
+            </div>
+
+            <section id="warmupPanel" class="warmup-widget" aria-label="Einspielzeit"></section>
+
+            <button id="loadLastSettingsBtn" class="start-btn" type="button" onclick="loadLastMatchSettings()">Letzte Partie übernehmen</button>
+            <button id="startBtn" class="start-btn" type="button" onclick="startMatch()">Match starten</button>
+            <div id="setupMessage" class="message"></div>
+        </section>
+
+        <section id="controlView" class="grid hidden">
+            <div class="score-grid">
+                <div id="card1" class="score-card">
+                    <div>
+                        <div id="name1" class="player-name">Spieler 1</div>
+                        <div id="disc1" class="discipline">-</div>
                     </div>
-                    <div class="max-innings-inline">
-                        <div class="field-title">Maximale Aufnahmen</div>
-                        <input type="number" id="maxInnings2" value="15" min="1" readonly tabindex="-1" aria-readonly="true">
+                    <div id="score1" class="score">0</div>
+                    <div class="stats">
+                        <div class="stat">A<strong id="inn1">0</strong></div>
+                        <div class="stat">DS<strong id="avg1">0.000</strong></div>
+                        <div class="stat">HS<strong id="high1">0</strong></div>
                     </div>
                 </div>
-
+                <div id="card2" class="score-card yellow">
+                    <div>
+                        <div id="name2" class="player-name">Spieler 2</div>
+                        <div id="disc2" class="discipline">-</div>
+                    </div>
+                    <div id="score2" class="score">0</div>
+                    <div class="stats">
+                        <div class="stat">A<strong id="inn2">0</strong></div>
+                        <div class="stat">DS<strong id="avg2">0.000</strong></div>
+                        <div class="stat">HS<strong id="high2">0</strong></div>
+                    </div>
+                </div>
             </div>
 
-        </div>
+            <button id="swapMatchPlayersBtn" class="control-btn" type="button" onclick="swapMatchPlayers()">⇄ Spieler 1 / 2 tauschen</button>
+            <div id="swapMatchMessage" class="message" role="status" aria-live="polite"></div>
+            <button class="control-btn" type="button" onclick="openScoreEditor()">✎ Spielstand korrigieren</button>
 
-        <div class="display-table-wrapper">
-            <div class="display-card active" data-display-table="" onclick="selectDisplayTable('')">
-                <div class="mode-title">Kein Display</div>
-                <div class="mode-sub">Wie bisher starten</div>
+            <div id="seriesInfo" class="series">Serie: 0</div>
+
+            <div id="timerControls" class="timer-row hidden">
+                <button id="timerBtn" class="control-btn timer" type="button" onclick="toggleShotClock()">Start Timer</button>
+                <button class="control-btn timeout" type="button" onclick="useTimeout()" aria-label="Time-Out">⏱</button>
             </div>
 
-            <div class="display-card" data-display-table="tisch1" onclick="selectDisplayTable('tisch1')">
-                <div class="mode-title">Tisch 1</div>
-                <div class="mode-sub">Pi Display 1</div>
+            <div class="point-pad">
+                <button class="control-btn big" type="button" onclick="addPoints(1)">+1</button>
+                <button class="control-btn" type="button" onclick="addPoints(5)">+5</button>
+                <button class="control-btn" type="button" onclick="addPoints(10)">+10</button>
+                <button class="control-btn" type="button" onclick="addPoints(-1)">-1</button>
             </div>
 
-            <div class="display-card" data-display-table="tisch2" onclick="selectDisplayTable('tisch2')">
-                <div class="mode-title">Tisch 2</div>
-                <div class="mode-sub">Pi Display 2</div>
+            <div class="control-row">
+                <button class="control-btn danger" type="button" onclick="finishMatch()">Ende</button>
+                <button class="control-btn" type="button" onclick="undo()">Undo</button>
+                <button class="control-btn switch" type="button" onclick="switchPlayer()">Wechsel</button>
             </div>
-        </div>
+        </section>
 
-        <div class="control-mode-wrapper">
-
-            <div class="mode-card active" data-mode="local" onclick="selectMode('local')">
-                <div class="mode-title">Bedienung am Bildschirm</div>
-                <div class="mode-sub">Buttons sichtbar</div>
-            </div>
-
-            <div class="mode-card" data-mode="remote" onclick="selectMode('remote')">
-                <div class="mode-title">Nur Remote</div>
-                <div class="mode-sub">Main = Viewer</div>
+        <section id="endView" class="grid hidden">
+            <div class="end-confirm">
+                <h2>Partie beendet</h2>
+                <p>Das Ergebnis wird auf dem Tisch-Display angezeigt.</p>
+                <p>Das Ergebnis-PDF kann vor dem Schließen per E-Mail versendet werden.</p>
             </div>
 
-        </div>
-
-        <input type="hidden" id="controlMode" value="local">
-        <input type="hidden" id="displayTable" value="">
-
-        <div class="button-row-bottom">
-            <button class="btn btn-start" onclick="startMatch()">
-                Match starten
-            </button>
-
-            <button class="btn btn-repeat" id="repeatLastBtn" onclick="repeatLastMatchSetup()">
-                Letzte Partie übernehmen
-            </button>
-
-            <button class="btn btn-secondary" onclick="window.location.href='index.html'">
-                Zurück
-            </button>
-
-            <button class="btn btn-reset" onclick="resetAll()">
-                Reset
-            </button>
-        </div>
-        <div id="formMessage" class="form-message"></div>
-        <div id="obsBox" class="obs-box">
-            <div id="obsTitle" class="obs-title">OBS Overlay</div>
-            <div id="obsSub" class="obs-sub">Diesen Link als Browser-Quelle in OBS nutzen.</div>
-            <input id="obsOverlayLink" class="obs-link" type="text" readonly value="">
-            <div class="obs-actions">
-                <button id="copyObsLinkBtn" type="button" onclick="copyObsLink()">OBS-Link kopieren</button>
-                <button id="openObsOverlayBtn" type="button" onclick="openObsOverlay()">Overlay öffnen</button>
-                <button type="button" onclick="openScoreboardMatch()">Zum Scoreboard</button>
+            <div class="email-panel panel">
+                <div class="field">
+                    <label for="resultEmail">E-Mail für Ergebnis-PDF</label>
+                    <input id="resultEmail" type="email" inputmode="email" autocomplete="email" placeholder="name@example.de">
+                </div>
+                <button id="sendResultEmailBtn" class="start-btn" type="button" onclick="sendResultPdfEmail()">PDF per E-Mail senden</button>
+                <div id="resultEmailStatus" class="email-status"></div>
             </div>
-        </div>
 
-        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-        <script src="js/supabase.js"></script>
-        <script src="js/auth.js"></script>
-        <script src="js/match_access.js"></script>
-        <script src="js/stream_overlay_access.js"></script>
-    <script src="js/user_menu.js"></script>
-
-
-        <script>
-
-            let selectedMode = "local";
-            let selectedDisplayTable = "";
-            let currentUserId = "";
-            let ownedPlayerNames = [];
-            let availablePlayers = [];
-            let lastCreatedMatchId = "";
-            let lastCreatedStreamToken = "";
-            let currentCanCreateStreamOverlay = true;
-            const LAST_MATCH_SETUP_KEY = "last_match_setup_v1";
-
-
-            function selectMode(mode) {
-
-                selectedMode = mode;
-                document.getElementById("controlMode").value = mode;
-
-                document.querySelectorAll(".mode-card")
-                    .forEach(card => card.classList.remove("active"));
-
-                document.querySelector(`[data-mode='${mode}']`)
-                    .classList.add("active");
-            }
-
-            function selectDisplayTable(table) {
-                selectedDisplayTable = String(table || "");
-                document.getElementById("displayTable").value = selectedDisplayTable;
-
-                document.querySelectorAll(".display-card")
-                    .forEach(card => card.classList.remove("active"));
-
-                const activeCard = document.querySelector(`[data-display-table='${selectedDisplayTable}']`);
-                if (activeCard) activeCard.classList.add("active");
-
-                if (selectedDisplayTable) {
-                    selectMode("remote");
-                }
-            }
-
-            function getLastMatchSetup() {
-                try {
-                    return JSON.parse(localStorage.getItem(LAST_MATCH_SETUP_KEY) || "null");
-                } catch (_) {
-                    return null;
-                }
-            }
-
-            function saveLastMatchSetup(setup) {
-                localStorage.setItem(LAST_MATCH_SETUP_KEY, JSON.stringify(setup));
-                updateRepeatButtonState();
-            }
-
-            function updateRepeatButtonState() {
-                const btn = document.getElementById("repeatLastBtn");
-                if (!btn) return;
-                const hasSavedSetup = !!getLastMatchSetup();
-                btn.disabled = !hasSavedSetup;
-                btn.style.opacity = hasSavedSetup ? "1" : "0.55";
-                btn.style.cursor = hasSavedSetup ? "pointer" : "not-allowed";
-            }
-
-            function setActivePlayerButton(containerId, playerId) {
-                const container = document.getElementById(containerId);
-                if (!container) return;
-                container.querySelectorAll(".touch-player-btn").forEach((btn) => {
-                    btn.classList.toggle("active", btn.innerText === playerId);
-                });
-            }
-
-            function setActiveDisciplineButton(containerId, discipline) {
-                const container = document.getElementById(containerId);
-                if (!container) return;
-                container.querySelectorAll(".touch-select-btn").forEach((btn) => {
-                    btn.classList.toggle("active", btn.innerText === discipline);
-                });
-            }
-
-            function repeatLastMatchSetup() {
-                const lastSetup = getLastMatchSetup();
-                if (!lastSetup) {
-                    setFormMessage("Keine letzte Partie gespeichert.", "error");
-                    updateRepeatButtonState();
-                    return;
-                }
-
-                const p1Row = availablePlayers.find((x) => String(x.name) === String(lastSetup.player1 || ""));
-                const p2Row = availablePlayers.find((x) => String(x.name) === String(lastSetup.player2 || ""));
-                if (!p1Row || !p2Row) {
-                    setFormMessage("Letzte Partie konnte nicht vollständig geladen werden. Spieler fehlen.", "error");
-                    return;
-                }
-
-                document.getElementById("player1").value = String(p1Row.id);
-                document.getElementById("player2").value = String(p2Row.id);
-                document.querySelectorAll('#touchPlayer1 .touch-player-btn').forEach((btn) => {
-                    btn.classList.toggle("active", btn.innerText === p1Row.name);
-                });
-                document.querySelectorAll('#touchPlayer2 .touch-player-btn').forEach((btn) => {
-                    btn.classList.toggle("active", btn.innerText === p2Row.name);
-                });
-
-                document.getElementById("discipline1").value = lastSetup.discipline1 || "";
-                document.getElementById("discipline2").value = lastSetup.discipline2 || "";
-                setActiveDisciplineButton("touchDiscipline1", lastSetup.discipline1 || "");
-                setActiveDisciplineButton("touchDiscipline2", lastSetup.discipline2 || "");
-
-                document.getElementById("target1").value = lastSetup.target1 || "";
-                document.getElementById("target2").value = lastSetup.target2 || "";
-                syncMaxInnings(lastSetup.maxInnings || 15);
-                selectMode(lastSetup.controlMode || "local");
-                selectDisplayTable(lastSetup.displayTable || "");
-                setFormMessage("Letzte Partie übernommen.", "ok");
-            }
-
-
-
-            async function loadPlayers() {
-
-                let { data: players, error } = await supabaseClient
-                    .from("players")
-                    .select("id,name,user_id,country_code,club_name")
-                    .eq("user_id", currentUserId)
-                    .order("name", { ascending: true });
-
-                if (error && String(error.message || "").toLowerCase().includes("user_id")) {
-                    const fallback = await supabaseClient
-                        .from("players")
-                        .select("id,name")
-                        .order("name", { ascending: true });
-                    players = fallback.data;
-                    error = fallback.error;
-                }
-
-                if (error) {
-                    console.error(error);
-                    return;
-                }
-
-                const byName = new Map();
-                (players || []).forEach((row) => {
-                    const rawName = String((row && row.name) || "").trim();
-                    if (!rawName || rawName === "?") return;
-                    const key = rawName.toLowerCase();
-                    if (!byName.has(key)) {
-                        byName.set(key, {
-                            id: row.id,
-                            name: rawName,
-                            user_id: row.user_id || null,
-                            country_code: String(row.country_code || "").trim().toUpperCase(),
-                            club_name: String(row.club_name || "").trim()
-                        });
-                        return;
-                    }
-                    const existing = byName.get(key);
-                    // Bevorzuge Datensätze mit user_id, falls Duplikate existieren.
-                    if (!existing.user_id && row.user_id) {
-                        byName.set(key, {
-                            id: row.id,
-                            name: rawName,
-                            user_id: row.user_id,
-                            country_code: String(row.country_code || "").trim().toUpperCase(),
-                            club_name: String(row.club_name || "").trim()
-                        });
-                    }
-                });
-                availablePlayers = Array.from(byName.values())
-                    .sort((a, b) => String(a.name || "").trim().localeCompare(String(b.name || "").trim(), "de", {
-                        sensitivity: "base",
-                        numeric: true
-                    }));
-
-                const p1 = document.getElementById('player1');
-                const p2 = document.getElementById('player2');
-                const t1 = document.getElementById('touchPlayer1');
-                const t2 = document.getElementById('touchPlayer2');
-
-                p1.innerHTML = "";
-                p2.innerHTML = "";
-                t1.innerHTML = "";
-                t2.innerHTML = "";
-                p1.add(new Option("Spieler wählen", ""));
-                p2.add(new Option("Spieler wählen", ""));
-
-                availablePlayers.forEach(p => {
-                    const playerId = String(p.id);
-                    p1.add(new Option(p.name, playerId));
-                    p2.add(new Option(p.name, playerId));
-
-                    const b1 = document.createElement("div");
-                    b1.className = "touch-player-btn";
-                    b1.innerText = p.name;
-                    b1.onclick = () => {
-                        if (p2.value === playerId) return;
-                        p1.value = playerId;
-                        t1.querySelectorAll(".touch-player-btn").forEach(x => x.classList.remove("active"));
-                        b1.classList.add("active");
-                    };
-                    t1.appendChild(b1);
-
-                    const b2 = document.createElement("div");
-                    b2.className = "touch-player-btn";
-                    b2.innerText = p.name;
-                    b2.onclick = () => {
-                        if (p1.value === playerId) return;
-                        p2.value = playerId;
-                        t2.querySelectorAll(".touch-player-btn").forEach(x => x.classList.remove("active"));
-                        b2.classList.add("active");
-                    };
-                    t2.appendChild(b2);
-                });
-
-                p1.value = "";
-                p2.value = "";
-            }
-
-            /* DISCIPLINE TOUCH */
-            function buildTouchDiscipline(selectId, containerId) {
-                const select = document.getElementById(selectId);
-                const container = document.getElementById(containerId);
-
-                for (let i = 0; i < select.options.length; i++) {
-                    const option = select.options[i];
-                    if (!option.value) continue;
-                    const btn = document.createElement("div");
-                    btn.className = "touch-select-btn";
-                    btn.innerText = option.text;
-                    btn.onclick = () => {
-                        select.value = option.value;
-                        if (option.value === "Birilli") {
-                            setTarget(selectId.replace("discipline", "target"), 60);
-                            syncMaxInnings(100);
-                        }
-                        container.querySelectorAll(".touch-select-btn").forEach(x => x.classList.remove("active"));
-                        btn.classList.add("active");
-                    };
-                    container.appendChild(btn);
-                }
-            }
-
-            function setTarget(id, value) {
-                document.getElementById(id).value = value;
-            }
-
-            function adjustTarget(id, value) {
-                const input = document.getElementById(id);
-                let current = parseInt(input.value) || 0;
-                current += value;
-                if (current < 1) current = 1;
-                input.value = current;
-            }
-
-            function syncMaxInnings(value) {
-                const source = document.getElementById("maxInnings1");
-                const mirror = document.getElementById("maxInnings2");
-                if (!source || !mirror) return;
-                const nextValue = value !== undefined ? value : source.value;
-                source.value = nextValue;
-                mirror.value = nextValue;
-            }
-
-            function generateStreamToken() {
-                if (window.crypto && typeof window.crypto.randomUUID === "function") {
-                    return window.crypto.randomUUID().replace(/-/g, "");
-                }
-                return Math.random().toString(36).slice(2) + Date.now().toString(36);
-            }
-
-            function adjustMaxInnings(delta) {
-                const input = document.getElementById("maxInnings1");
-                if (!input) return;
-                let current = parseInt(input.value, 10) || 0;
-                current += delta;
-                if (current < 1) current = 1;
-                syncMaxInnings(current);
-            }
-
-            function buildObsOverlayLink(matchId, streamToken) {
-                const url = new URL(window.location.origin + "/stream_scoreboard.html");
-                url.searchParams.set("match", matchId);
-                if (streamToken) url.searchParams.set("token", streamToken);
-                return url.toString();
-            }
-
-            function showObsBox(matchId, streamToken, canCreateStreamOverlay = true) {
-                lastCreatedMatchId = String(matchId || "");
-                lastCreatedStreamToken = String(streamToken || "");
-                const obsBox = document.getElementById("obsBox");
-                const obsLink = document.getElementById("obsOverlayLink");
-                const obsTitle = document.getElementById("obsTitle");
-                const obsSub = document.getElementById("obsSub");
-                const copyBtn = document.getElementById("copyObsLinkBtn");
-                const openBtn = document.getElementById("openObsOverlayBtn");
-                if (!obsBox || !obsLink || !obsTitle || !obsSub || !copyBtn || !openBtn) return;
-                if (canCreateStreamOverlay && lastCreatedStreamToken) {
-                    obsTitle.innerText = "OBS Overlay";
-                    obsSub.innerText = "Diesen Link als Browser-Quelle in OBS nutzen.";
-                    obsLink.value = buildObsOverlayLink(lastCreatedMatchId, lastCreatedStreamToken);
-                    obsLink.style.display = "";
-                    copyBtn.style.display = "";
-                    openBtn.style.display = "";
-                } else {
-                    obsTitle.innerText = "Match erstellt";
-                    obsSub.innerText = "OBS-Link ist für deinen User deaktiviert.";
-                    obsLink.value = "";
-                    obsLink.style.display = "none";
-                    copyBtn.style.display = "none";
-                    openBtn.style.display = "none";
-                }
-                obsBox.classList.add("visible");
-            }
-
-            async function copyObsLink() {
-                const input = document.getElementById("obsOverlayLink");
-                if (!input || !input.value) return;
-                try {
-                    await navigator.clipboard.writeText(input.value);
-                    setFormMessage("OBS-Link kopiert.", "ok");
-                } catch (_) {
-                    input.focus();
-                    input.select();
-                    setFormMessage("OBS-Link markiert. Bitte kopieren.", "ok");
-                }
-            }
-
-            function openObsOverlay() {
-                const input = document.getElementById("obsOverlayLink");
-                if (!input || !input.value) return;
-                window.open(input.value, "_blank");
-            }
-
-            function openScoreboardMatch() {
-                if (!lastCreatedMatchId) return;
-                window.location.href = "/scoreboard.html?match=" + lastCreatedMatchId;
-            }
-
-            async function startMatch() {
-                try {
-                    setFormMessage("", "");
-                    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-                    const normalizeUserUuid = (value) => {
-                        const raw = String(value || "").trim();
-                        return uuidRegex.test(raw) ? raw : null;
-                    };
-
-                    const p1SelectValue = document.getElementById('player1').value;
-                    const p2SelectValue = document.getElementById('player2').value;
-                    const d1 = document.getElementById('discipline1').value;
-                    const d2 = document.getElementById('discipline2').value;
-                    const target1 = parseInt(document.getElementById('target1').value, 10);
-                    const target2 = parseInt(document.getElementById('target2').value, 10);
-                    const maxInnings = parseInt(document.getElementById('maxInnings1').value, 10);
-                    const displayTable = String(document.getElementById("displayTable").value || "");
-                    const effectiveControlMode = displayTable ? "remote" : selectedMode;
-
-                    if (!p1SelectValue || !p2SelectValue || p1SelectValue === p2SelectValue) {
-                        setFormMessage("Bitte zwei unterschiedliche Spieler wählen.", "error");
-                        return;
-                    }
-
-                    const p1Row = availablePlayers.find((x) => String(x.id) === String(p1SelectValue));
-                    const p2Row = availablePlayers.find((x) => String(x.id) === String(p2SelectValue));
-                    const p1 = (p1Row && p1Row.name) || "";
-                    const p2 = (p2Row && p2Row.name) || "";
-                    if (!p1 || !p2) {
-                        setFormMessage("Spieler konnten nicht eindeutig geladen werden. Bitte Auswahl neu treffen.", "error");
-                        return;
-                    }
-
-                    if (!ownedPlayerNames.includes(p1) && !ownedPlayerNames.includes(p2)) {
-                        setFormMessage("Du kannst nur Matches starten, an denen dein eigener Spieler beteiligt ist.", "error");
-                        return;
-                    }
-
-                    if (!d1 || !d2) {
-                        setFormMessage("Bitte für beide Spieler eine Disziplin wählen.", "error");
-                        return;
-                    }
-
-                    if (!Number.isInteger(target1) || target1 < 1 ||
-                        !Number.isInteger(target2) || target2 < 1) {
-                        setFormMessage("Bitte für beide Spieler gültige Zielpunkte eingeben (mindestens 1).", "error");
-                        return;
-                    }
-
-                    if (!Number.isInteger(maxInnings) || maxInnings < 1) {
-                        setFormMessage("Bitte gültige maximale Aufnahmen eingeben (mindestens 1).", "error");
-                        return;
-                    }
-
-                    const basePayload = {
-                        player1: p1,
-                        player2: p2,
-                        discipline1: d1,
-                        discipline2: d2,
-                        target1,
-                        target2,
-                        maxInnings,
-                        score1: 0,
-                        score2: 0,
-                        inn1: 0,
-                        inn2: 0,
-                        totalInnings: 1,
-                        activePlayer: 1,
-                        started_at: new Date().toISOString(),
-                        status: 1,
-                        finished: false,
-                        controlMode: effectiveControlMode,
-                        display_table: displayTable,
-                        stream_token: currentCanCreateStreamOverlay ? generateStreamToken() : ""
-                    };
-
-                    let player1Id = null;
-                    let player2Id = null;
-                    // matches.player*_id sind UUIDs (auth.users.id), daher user_id nutzen.
-                    player1Id = normalizeUserUuid(p1Row && p1Row.user_id);
-                    player2Id = normalizeUserUuid(p2Row && p2Row.user_id);
-
-                    const extendedPayload = {
-                        ...basePayload,
-                        created_by: currentUserId,
-                        player1_id: player1Id,
-                        player2_id: player2Id,
-                        player1_country_code: p1Row?.country_code || null,
-                        player2_country_code: p2Row?.country_code || null,
-                        player1_club_name: p1Row?.club_name || null,
-                        player2_club_name: p2Row?.club_name || null
-                    };
-                    const { display_table, ...legacyBasePayload } = basePayload;
-
-                    let data = null;
-                    let error = null;
-                    let insertResult = await supabaseClient
-                        .from("matches")
-                        .insert([extendedPayload])
-                        .select();
-                    data = insertResult.data;
-                    error = insertResult.error;
-
-                    const errorMsg = String((error && error.message) || "").toLowerCase();
-                    if (error && displayTable && errorMsg.includes("display_table")) {
-                        console.error(error);
-                        setFormMessage("Display-Feld fehlt in Supabase. Bitte SQL-Migration ausführen.", "error");
-                        return;
-                    }
-                    if (error && (errorMsg.includes("column") || errorMsg.includes("uuid"))) {
-                        insertResult = await supabaseClient
-                            .from("matches")
-                            .insert([legacyBasePayload])
-                            .select();
-                        data = insertResult.data;
-                        error = insertResult.error;
-                    }
-
-                    if (error) {
-                        console.error(error);
-                        setFormMessage("Fehler beim Starten des Matches.", "error");
-                        return;
-                    }
-
-                    if (!Array.isArray(data) || data.length === 0 || !(data[0] && data[0].id)) {
-                        console.error("Unerwartete Insert-Antwort:", data);
-                        setFormMessage("Match konnte nicht gestartet werden. Bitte Seite neu laden.", "error");
-                        return;
-                    }
-
-                    saveLastMatchSetup({
-                        player1: p1,
-                        player2: p2,
-                        discipline1: d1,
-                        discipline2: d2,
-                        target1,
-                        target2,
-                        maxInnings,
-                        controlMode: effectiveControlMode,
-                        displayTable
-                    });
-
-                    const matchId = data[0].id;
-                    const streamToken = String((data[0] && data[0].stream_token) || basePayload.stream_token || "");
-                    if (displayTable) {
-                        window.location.href = "/remote.html?match=" + matchId;
-                        return;
-                    }
-                    if (!currentCanCreateStreamOverlay) {
-                        window.location.href = "/scoreboard.html?match=" + matchId;
-                        return;
-                    }
-                    showObsBox(matchId, streamToken, currentCanCreateStreamOverlay);
-                    setFormMessage("Match erstellt. OBS-Link ist bereit.", "ok");
-                } catch (e) {
-                    console.error("startMatch Ausnahme:", e);
-                    setFormMessage("Match-Start fehlgeschlagen: " + ((e && e.message) || "Unbekannter Fehler"), "error");
-                }
-            }
-
-            function setFormMessage(text, type) {
-                const el = document.getElementById("formMessage");
-                if (!el) return;
-                el.className = "form-message " + (type || "");
-                el.innerText = text || "";
-            }
-
-            function resetAll() {
-
-                // Spieler zurücksetzen
-                document.getElementById('player1').value = "";
-                document.getElementById('player2').value = "";
-
-                document.querySelectorAll('#touchPlayer1 .touch-player-btn')
-                    .forEach(b => b.classList.remove("active"));
-
-                document.querySelectorAll('#touchPlayer2 .touch-player-btn')
-                    .forEach(b => b.classList.remove("active"));
-
-                // Disziplin zurücksetzen
-                document.getElementById('discipline1').value = "";
-                document.getElementById('discipline2').value = "";
-
-                document.querySelectorAll('#touchDiscipline1 .touch-select-btn')
-                    .forEach(b => b.classList.remove("active"));
-
-                document.querySelectorAll('#touchDiscipline2 .touch-select-btn')
-                    .forEach(b => b.classList.remove("active"));
-
-                // Zielpunkte
-                document.getElementById('target1').value = "";
-                document.getElementById('target2').value = "";
-
-                // Max Aufnahmen
-                syncMaxInnings(15);
-            }
-            window.addEventListener("DOMContentLoaded", async () => {
-                const user = await requireAuth();
-                if (!user) return;
-                const accessMode = await getMatchAccess(user);
-                if (!isMatchVisible(accessMode)) {
-                    document.body.innerHTML = "<div style='padding:40px;font-family:Arial'>Kein Zugriff auf Match.</div>";
-                    return;
-                }
-                currentUserId = user.id;
-                currentCanCreateStreamOverlay = await getStreamOverlayAccess(user);
-                ownedPlayerNames = await getOwnedPlayerNames(currentUserId);
-                if (!ownedPlayerNames.length) {
-                    alert("Dein Benutzer ist noch keinem Spieler zugeordnet. Bitte in der Spielerverwaltung anlegen.");
-                }
-
-                await loadPlayers();
-
-                buildTouchDiscipline("discipline1", "touchDiscipline1");
-                buildTouchDiscipline("discipline2", "touchDiscipline2");
-                resetAll();
-                syncMaxInnings(15);
-                updateRepeatButtonState();
-
-            });
-
-
-        </script>
-
+            <button class="control-btn" type="button" onclick="openScoreEditor()">✎ Spielstand korrigieren</button>
+            <div class="end-actions">
+                <button class="confirm-btn" type="button" onclick="confirmCloseMatch()">Bestätigen und schließen</button>
+            </div>
+        </section>
+    </main>
+
+    <dialog id="scoreEditor" class="score-editor" aria-labelledby="scoreEditorTitle">
+        <form id="scoreEditorForm" onsubmit="saveScoreCorrection(event)">
+            <h2 id="scoreEditorTitle">Spielstand korrigieren</h2>
+            <p>Punkte sind der Stand nach den abgeschlossenen Aufnahmen. Die laufende Serie wird beim nächsten Wechsel addiert. Bisherige Einzelserien im Partieprotokoll bleiben unverändert.</p>
+            <div class="score-editor-players"><fieldset><legend id="editName1">Spieler 1</legend>
+<label for="editscore1">Punkte</label><input id="editscore1" name="score1" type="number" inputmode="numeric" min="0" max="2147483647" step="1" required>
+<label for="editinn1">Aufnahmen</label><input id="editinn1" name="inn1" type="number" inputmode="numeric" min="0" max="2147483647" step="1" required>
+<label for="edithigh1">Höchstserie</label><input id="edithigh1" name="high1" type="number" inputmode="numeric" min="0" max="2147483647" step="1" required>
+<label for="editseries1">Laufende Serie</label><input id="editseries1" name="series1" type="number" inputmode="numeric" min="0" max="2147483647" step="1" required>
+</fieldset>
+<fieldset><legend id="editName2">Spieler 2</legend>
+<label for="editscore2">Punkte</label><input id="editscore2" name="score2" type="number" inputmode="numeric" min="0" max="2147483647" step="1" required>
+<label for="editinn2">Aufnahmen</label><input id="editinn2" name="inn2" type="number" inputmode="numeric" min="0" max="2147483647" step="1" required>
+<label for="edithigh2">Höchstserie</label><input id="edithigh2" name="high2" type="number" inputmode="numeric" min="0" max="2147483647" step="1" required>
+<label for="editseries2">Laufende Serie</label><input id="editseries2" name="series2" type="number" inputmode="numeric" min="0" max="2147483647" step="1" required>
+</fieldset>
+</div>
+            <label for="editActivePlayer">Am Stoß</label>
+            <select id="editActivePlayer"><option value="1">Spieler 1</option><option value="2">Spieler 2</option></select>
+            <div id="scoreEditorMessage" class="message" role="status" aria-live="polite"></div>
+            <div class="score-editor-actions">
+                <button class="control-btn" type="button" onclick="document.getElementById('scoreEditor').close()">Abbrechen</button>
+                <button id="saveScoreCorrectionBtn" class="control-btn switch" type="submit">Speichern</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/supabase.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/club_mobile_access.js"></script>
+    <script src="js/match_access.js"></script>
+    <script src="js/warmup_timer.js"></script>
+
+    <script src="js/scoreboard_app.js"></script>
 </body>
 
 </html>
