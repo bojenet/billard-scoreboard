@@ -1310,9 +1310,9 @@
             document.getElementById("player1Info").innerText = player1ClubName;
             document.getElementById("player2Info").innerText = player2ClubName;
             document.getElementById("discipline1Big").innerText =
-                discipline1Label + " – " + target1 + (maxInnings > 0 ? "/" + maxInnings : "");
+                [discipline1Label, target1 > 0 ? target1 + (maxInnings > 0 ? "/" + maxInnings : "") : ""].filter(Boolean).join(" – ");
             document.getElementById("discipline2Big").innerText =
-                discipline2Label + " – " + target2 + (maxInnings > 0 ? "/" + maxInnings : "");
+                [discipline2Label, target2 > 0 ? target2 + (maxInnings > 0 ? "/" + maxInnings : "") : ""].filter(Boolean).join(" – ");
         }
 
         function toSeriesArray(value) {

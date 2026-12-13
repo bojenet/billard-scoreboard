@@ -534,3 +534,29 @@
             }
 
         }
+
+/* Tablet setup and controls use the available landscape width. */
+.setup-mode-bar { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.setup-mode-bar h2 { margin:0; font-size:20px; }
+.setup-mode-bar p { margin:6px 0 0; color:var(--muted); line-height:1.4; }
+#advancedSetupBtn { min-height:48px; color:var(--text); border-color:var(--blue-2); }
+.advanced-setup { display:grid; gap:12px; }
+[hidden] { display:none !important; }
+@media (min-width:800px) and (orientation:landscape) {
+ .app { width:min(100%,1200px); }
+ #setupView { grid-template-columns:minmax(0,1.3fr) minmax(280px,1fr); align-items:start; gap:16px 24px; }
+ #activeTablesPanel, #setupView > .field, .setup-mode-bar, .advanced-setup, #setupMessage { grid-column:1 / -1; }
+ #displayButtons { grid-template-columns:repeat(8,minmax(0,1fr)); }
+ .table-match-list { grid-template-columns:repeat(4,minmax(0,1fr)); }
+ .advanced-setup { grid-template-columns:1fr 1fr; position:relative; gap:16px 32px; }
+ .advanced-setup > .grid:first-child { grid-column:1 / -1; }
+ .advanced-setup .swap-players-btn { grid-column:1 / -1; margin:-8px 0; }
+ #warmupPanel { grid-column:1; grid-row:span 2; }
+ #loadLastSettingsBtn, #startBtn { grid-column:2; }
+ #controlView { grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr); gap:12px 24px; }
+ #controlView > .score-grid { grid-column:1; grid-row:1 / span 5; align-self:stretch; }
+ #controlView > :not(.score-grid) { grid-column:2; }
+ .score-card { justify-content:center; min-height:310px; }
+ .score { font-size:clamp(72px,10vw,128px); }
+ #endView { grid-template-columns:1fr 1fr; }
+}

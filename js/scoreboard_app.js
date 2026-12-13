@@ -28,6 +28,18 @@ const DISCIPLINES = [
         let scoreboardAppInitialized = false;
         let canUseAllScoreboardPlayers = false;
         let warmupController = null;
+        let advancedSetup = false;
+
+        function setAdvancedSetup(enabled) {
+            advancedSetup = Boolean(enabled);
+            document.getElementById("advancedSetup").classList.toggle("hidden", !advancedSetup);
+            document.getElementById("loadLastSettingsBtn").classList.toggle("hidden", !advancedSetup);
+            const button = document.getElementById("advancedSetupBtn");
+            button.setAttribute("aria-expanded", String(advancedSetup));
+            button.textContent = advancedSetup ? "Einfach" : "Erweitert";
+            document.getElementById("setupModeHint").textContent = advancedSetup ? "Spieler, Disziplinen und Spielziele festlegen." : "Tisch wählen und ohne Spielerdaten starten.";
+            document.getElementById("startBtn").textContent = advancedSetup ? "Match starten" : "Scoreboard starten";
+        }
 
         function getScoreboardDeviceId() {
             const storageKey = "scoreboard_app_device_id";
@@ -579,28 +591,28 @@ const DISCIPLINES = [
             const temporaryPlayer2 = document.getElementById("temporaryPlayer2").value.trim();
             const selectedPlayer1 = players.find((x) => String(x.id) === String(p1Id));
             const selectedPlayer2 = players.find((x) => String(x.id) === String(p2Id));
-            const p1 = temporaryPlayer1
+            const p1 = !advancedSetup ? { id: null, name: "Weiß", user_id: null } : temporaryPlayer1
                 ? { id: null, name: temporaryPlayer1, user_id: null }
                 : selectedPlayer1;
-            const p2 = temporaryPlayer2
+            const p2 = !advancedSetup ? { id: null, name: "Gelb", user_id: null } : temporaryPlayer2
                 ? { id: null, name: temporaryPlayer2, user_id: null }
                 : selectedPlayer2;
-            const d1 = document.getElementById("discipline1").value;
-            const d2 = document.getElementById("discipline2").value;
-            const target1 = parseInt(document.getElementById("target1").value, 10);
-            const target2 = parseInt(document.getElementById("target2").value, 10);
-            const maxInnings = parseInt(document.getElementById("maxInnings").value, 10);
+            const d1 = advancedSetup ? document.getElementById("discipline1").value : "";
+            const d2 = advancedSetup ? document.getElementById("discipline2").value : "";
+            const target1 = advancedSetup ? parseInt(document.getElementById("target1").value, 10) : 0;
+            const target2 = advancedSetup ? parseInt(document.getElementById("target2").value, 10) : 0;
+            const maxInnings = advancedSetup ? parseInt(document.getElementById("maxInnings").value, 10) : 0;
             const displayTable = document.getElementById("displayTable").value;
 
             if (!p1 || !p2 || p1.name.trim().toLowerCase() === p2.name.trim().toLowerCase()) {
                 return showSetupError("Bitte zwei unterschiedliche Spieler wählen oder eingeben.");
             }
-            if (!d1 || !d2) return showSetupError("Bitte Disziplinen wählen.");
+            if (advancedSetup && (!d1 || !d2)) return showSetupError("Bitte Disziplinen wählen.");
             if (!TABLE_IDS.includes(displayTable)) return showSetupError("Bitte einen Tisch wählen.");
-            if (!Number.isInteger(target1) || target1 < 1 || !Number.isInteger(target2) || target2 < 1) {
+            if (advancedSetup && (!Number.isInteger(target1) || target1 < 1 || !Number.isInteger(target2) || target2 < 1)) {
                 return showSetupError("Bitte gültige Punkte eingeben.");
             }
-            if (!Number.isInteger(maxInnings) || maxInnings < 1) {
+            if (advancedSetup && (!Number.isInteger(maxInnings) || maxInnings < 1)) {
                 return showSetupError("Bitte gültige Aufnahmen eingeben.");
             }
 
@@ -752,8 +764,8 @@ const DISCIPLINES = [
             }
             document.getElementById("name1").innerText = matchData.player1 || "Spieler 1";
             document.getElementById("name2").innerText = matchData.player2 || "Spieler 2";
-            document.getElementById("disc1").innerText = (matchData.discipline1 || "-") + " · " + (matchData.target1 || "-");
-            document.getElementById("disc2").innerText = (matchData.discipline2 || "-") + " · " + (matchData.target2 || "-");
+            document.getElementById("disc1").innerText = [matchData.discipline1, Number(matchData.target1) > 0 ? matchData.target1 : ""].filter(Boolean).join(" · ");
+            document.getElementById("disc2").innerText = [matchData.discipline2, Number(matchData.target2) > 0 ? matchData.target2 : ""].filter(Boolean).join(" · ");
             document.getElementById("score1").innerText = matchData.score1 || 0;
             document.getElementById("score2").innerText = matchData.score2 || 0;
             document.getElementById("inn1").innerText = matchData.inn1 || 0;
@@ -967,10 +979,10 @@ const DISCIPLINES = [
             const active = Number(matchData.activePlayer || 1);
             const update = {};
             if (active === 1) {
-                const max = Math.max(0, Number(matchData.target1 || 0) - Number(matchData.score1 || 0));
+                const max = Number(matchData.target1) > 0 ? Math.max(0, Number(matchData.target1) - Number(matchData.score1 || 0)) : Infinity;
                 update.series1 = Math.min(max, Math.max(0, Number(matchData.series1 || 0) + Number(delta || 0)));
             } else {
-                const max = Math.max(0, Number(matchData.target2 || 0) - Number(matchData.score2 || 0));
+                const max = Number(matchData.target2) > 0 ? Math.max(0, Number(matchData.target2) - Number(matchData.score2 || 0)) : Infinity;
                 update.series2 = Math.min(max, Math.max(0, Number(matchData.series2 || 0) + Number(delta || 0)));
             }
             await updateMatch(shotClockReset(update));
