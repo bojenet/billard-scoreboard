@@ -210,11 +210,6 @@
             <div class="tile-sub">Neue Partie starten</div>
         </div>
 
-        <div id="trainingTile" class="tile" onclick="window.location.href='training.html'" style="display:none;">
-            <div class="tile-title">Training</div>
-            <div class="tile-sub">Übungen & Serienmodus</div>
-        </div>
-
         <div id="tournamentTile" class="tile" onclick="window.location.href='turnier_zentrale.html'" style="display:none;">
             <div class="tile-title">Turnier</div>
             <div class="tile-sub">Tische bedienen & Turnierverwaltung</div>
@@ -263,7 +258,6 @@
     <script src="js/auth.js"></script>
     <script src="js/result_entry_access.js"></script>
     <script src="js/match_access.js"></script>
-    <script src="js/training_access.js"></script>
     <script src="js/tournament_access.js"></script>
     <script src="js/calendar_access.js"></script>
     <script src="js/club_mobile_access.js"></script>
@@ -279,111 +273,11 @@
                 .replace(/'/g, "&#039;");
         }
 
-        async function loadCountdownInvites(user) {
-            if (!user?.email) return;
-            const guestEmail = String(user.email).trim().toLowerCase();
-            if (!guestEmail) return;
-
-            const { data, error } = await supabaseClient
-                .from("training_countdown_hs_sessions")
-                .select("id,host_name,host_discipline,guest_discipline,duration_minutes,status")
-                .eq("guest_email", guestEmail)
-                .eq("status", "active")
-                .order("created_at", { ascending: false })
-                .limit(3);
-
-            if (error) {
-                console.warn("Countdown-Einladungen konnten nicht geladen werden:", error);
-                return;
-            }
-
-            const invites = data || [];
-            if (invites.length === 0) return;
-
-            const grid = document.getElementById("mainGrid");
-            invites.reverse().forEach((invite) => {
-                const tile = document.createElement("div");
-                tile.className = "tile invite";
-                tile.onclick = () => {
-                    window.location.href = "training_countdown_hs_run.html?session=" + invite.id;
-                };
-
-                tile.innerHTML = `
-  <div class="tile-title">🔵 Countdown Einladung</div>
-  <div class="tile-sub">${invite.host_name || "Spieler 1"} · ${invite.duration_minutes || 0} min</div>
-  <div class="tile-sub" style="margin-top:8px;font-size:16px;opacity:0.9;">
-    ${invite.host_discipline || "-"} vs ${invite.guest_discipline || "-"}
-  </div>
-`;
-                grid.prepend(tile);
-            });
-        }
-
-        async function loadRemoteMatchInvites(user) {
-            if (!user?.id) return;
-            const guestEmail = String(user.email || "").trim().toLowerCase();
-            const columns = "id,host_name,guest_name,host_discipline,guest_discipline,target_points,status,created_at";
-            const queries = [
-                supabaseClient
-                    .from("training_remote_match_sessions")
-                    .select(columns)
-                    .eq("guest_user_id", user.id)
-                    .eq("status", "active")
-                    .order("created_at", { ascending: false })
-                    .limit(3)
-            ];
-            if (guestEmail) {
-                queries.push(
-                    supabaseClient
-                        .from("training_remote_match_sessions")
-                        .select(columns)
-                        .ilike("guest_email", guestEmail)
-                        .eq("status", "active")
-                        .order("created_at", { ascending: false })
-                        .limit(3)
-                );
-            }
-
-            const results = await Promise.all(queries);
-            results.forEach((result) => {
-                if (result.error) console.warn("Remote-Match-Einladungen konnten nicht geladen werden:", result.error);
-            });
-
-            const invitesById = new Map();
-            results.forEach((result) => {
-                (result.data || []).forEach((invite) => invitesById.set(invite.id, invite));
-            });
-            const invites = Array.from(invitesById.values())
-                .sort((left, right) => new Date(right.created_at || 0) - new Date(left.created_at || 0))
-                .slice(0, 3);
-            if (invites.length === 0) {
-                return;
-            }
-
-            const grid = document.getElementById("mainGrid");
-            invites.reverse().forEach((invite) => {
-                const tile = document.createElement("div");
-                tile.className = "tile invite";
-                tile.onclick = () => {
-                    window.location.href = "training_remote_match_run.html?session=" + invite.id;
-                };
-
-                tile.innerHTML = `
-  <div class="tile-title">Remote Match Einladung</div>
-  <div class="tile-sub">${invite.host_name || "Spieler 1"} vs ${invite.guest_name || "du"}</div>
-  <div class="tile-sub" style="margin-top:8px;font-size:16px;opacity:0.9;">
-    ${invite.host_discipline || "-"} vs ${invite.guest_discipline || "-"} · ${invite.target_points || 0} Punkte
-  </div>
-`;
-                grid.prepend(tile);
-            });
-        }
-
         async function loadUserRoleSettings(userId) {
             if (!userId) return { roleRow: null, roleError: null };
             const { data, error } = await supabaseClient
                 .from("user_roles")
-                .select("role,match_access,training_access,tournament_access,calendar_access,club_mobile_access")
+                .select("role,match_access,tournament_access,calendar_access,club_mobile_access")
                 .eq("user_id", userId)
                 .maybeSingle();
 
@@ -400,7 +294,6 @@
                     isAdmin,
                     club: "edit",
                     match: "edit",
-                    training: "edit",
                     tournament: "edit",
                     calendar: "edit"
                 };
@@ -411,7 +304,6 @@
                     isAdmin: false,
                     club: "hidden",
                     match: "hidden",
-                    training: "edit",
                     tournament: "edit",
                     calendar: "hidden"
                 };
@@ -421,7 +313,6 @@
                 isAdmin: false,
                 club: normalizeClubMobileAccess(roleRow?.club_mobile_access),
                 match: normalizeMatchAccess(roleRow?.match_access),
-                training: normalizeTrainingAccess(roleRow?.training_access),
                 tournament: normalizeTournamentAccess(roleRow?.tournament_access),
                 calendar: normalizeCalendarAccess(roleRow?.calendar_access)
             };
@@ -432,9 +323,6 @@
                 const tile = document.getElementById(id);
                 if (tile) tile.style.display = isMatchVisible(access.match) ? "" : "none";
             });
-
-            const trainingTile = document.getElementById("trainingTile");
-            if (trainingTile) trainingTile.style.display = isTrainingVisible(access.training) ? "" : "none";
 
             const tile = document.getElementById("tournamentTile");
             if (tile) tile.style.display = isTournamentVisible(access.tournament) ? "" : "none";
@@ -461,19 +349,11 @@
             if (!access.isAdmin &&
                 isClubMobileVisible(access.club) &&
                 !isMatchVisible(access.match) &&
-                !isTrainingVisible(access.training) &&
                 !isTournamentVisible(access.tournament) &&
                 !isCalendarVisibleForUser(access.calendar)) {
                 window.location.replace("/scoreboard_app.html");
                 return;
             }
-
-            loadCountdownInvites(user).catch((error) => {
-                console.warn("Countdown-Einladungen konnten nicht initialisiert werden:", error);
-            });
-            loadRemoteMatchInvites(user).catch((error) => {
-                console.warn("Remote-Match-Einladungen konnten nicht initialisiert werden:", error);
-            });
 
             const [ownedNames, matchesResult] = await Promise.all([
                 getOwnedPlayerNames(user.id),

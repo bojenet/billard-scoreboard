@@ -453,8 +453,6 @@
           <th>Name</th>
           <th>Rolle</th>
           <th>Match</th>
-          <th>Positions Library</th>
-          <th>Training</th>
           <th>Turnier</th>
           <th>Kalender</th>
           <th>Scoreboard App</th>
@@ -535,22 +533,6 @@
           </select>
         </div>
         <div class="form-field">
-          <label for="editPositionLibraryAccess">Positions Library</label>
-          <select id="editPositionLibraryAccess">
-            <option value="hidden">ausblenden</option>
-            <option value="read">lesen</option>
-            <option value="edit">editieren</option>
-          </select>
-        </div>
-        <div class="form-field">
-          <label for="editTrainingAccess">Training</label>
-          <select id="editTrainingAccess">
-            <option value="hidden">ausblenden</option>
-            <option value="read">lesen</option>
-            <option value="edit">editieren</option>
-          </select>
-        </div>
-        <div class="form-field">
           <label for="editTournamentAccess">Turnier</label>
           <select id="editTournamentAccess">
             <option value="hidden">ausblenden</option>
@@ -603,8 +585,6 @@
   <script src="js/supabase.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/match_access.js"></script>
-  <script src="js/position_library_access.js"></script>
-  <script src="js/training_access.js"></script>
   <script src="js/tournament_access.js"></script>
   <script src="js/calendar_access.js"></script>
   <script src="js/club_mobile_access.js"></script>
@@ -911,8 +891,6 @@
       setModalValue("editPassword", "");
       setModalValue("editRole", existing?.role || "member");
       setModalValue("editMatchAccess", existing?.match_access || "edit");
-      setModalValue("editPositionLibraryAccess", existing?.position_library_access || "edit");
-      setModalValue("editTrainingAccess", existing?.training_access || "edit");
       setModalValue("editTournamentAccess", existing?.tournament_access || "edit");
       setModalValue("editCalendarAccess", existing?.calendar_access || "edit");
       setModalValue("editClubMobileAccess", existing?.club_mobile_access || "hidden");
@@ -1004,8 +982,6 @@
           <th>Name</th>
           <th>Rolle</th>
           <th class="access-head">Match</th>
-          <th class="access-head" title="Positions Library">Pos.</th>
-          <th class="access-head">Training</th>
           <th class="access-head">Turnier</th>
           <th class="access-head">Kal.</th>
           <th class="access-head" title="Scoreboard App">Score.</th>
@@ -1027,8 +1003,8 @@
           ...p,
           role: roleInfo.role || "member",
           match_access: normalizeMatchAccess(roleInfo.match_access),
-          position_library_access: normalizePositionLibraryAccess(roleInfo.position_library_access),
-          training_access: normalizeTrainingAccess(roleInfo.training_access),
+          position_library_access: roleInfo.position_library_access || "edit",
+          training_access: roleInfo.training_access || "edit",
           tournament_access: normalizeTournamentAccess(roleInfo.tournament_access),
           calendar_access: normalizeCalendarAccess(roleInfo.calendar_access),
           club_mobile_access: normalizeClubMobileAccess(roleInfo.club_mobile_access),
@@ -1044,8 +1020,6 @@
           <td>${escapeHtml(getUserDisplayName(p))}</td>
           <td><span class="pill">${escapeHtml(p.role)}</span></td>
           <td class="access-cell">${accessIcon(p.match_access)}</td>
-          <td class="access-cell">${accessIcon(p.position_library_access)}</td>
-          <td class="access-cell">${accessIcon(p.training_access)}</td>
           <td class="access-cell">${accessIcon(p.tournament_access)}</td>
           <td class="access-cell">${accessIcon(p.calendar_access)}</td>
           <td class="access-cell">${accessIcon(p.club_mobile_access)}</td>
@@ -1158,6 +1132,7 @@
       const userId = document.getElementById("editUserId").value;
       const firstName = document.getElementById("editFirstName").value.trim();
       const lastName = document.getElementById("editLastName").value.trim();
+      const existing = userRows.find((user) => String(user.id) === String(userId));
       const payload = {
         user_id: userId || undefined,
         email: document.getElementById("editEmail").value.trim(),
@@ -1166,8 +1141,8 @@
         last_name: lastName,
         role: document.getElementById("editRole").value,
         match_access: normalizeMatchAccess(document.getElementById("editMatchAccess").value),
-        position_library_access: normalizePositionLibraryAccess(document.getElementById("editPositionLibraryAccess").value),
-        training_access: normalizeTrainingAccess(document.getElementById("editTrainingAccess").value),
+        position_library_access: existing?.position_library_access || "edit",
+        training_access: existing?.training_access || "edit",
         tournament_access: normalizeTournamentAccess(document.getElementById("editTournamentAccess").value),
         calendar_access: normalizeCalendarAccess(document.getElementById("editCalendarAccess").value),
         club_mobile_access: normalizeClubMobileAccess(document.getElementById("editClubMobileAccess").value),
