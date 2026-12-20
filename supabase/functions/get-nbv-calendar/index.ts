@@ -89,7 +89,7 @@ async function fetchHtml(url: string, attempt = 1): Promise<string> {
     throw new Error("Ungültige NBV-Kalenderquelle.");
   }
   console.info("nbv-calendar-fetch", { url, attempt });
-  const response = await fetch(url, { redirect: "error" });
+  const response = await fetch(url, { redirect: "follow" });
 
   if (!response.ok) {
     throw new Error(`NBV request failed with HTTP ${response.status}`);
