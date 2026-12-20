@@ -1882,18 +1882,21 @@
         async function loadSeasonTournamentBundle(season, disciplineId, disciplineLabel, todayIso) {
             const { data, error } = await supabaseClient.functions.invoke("get-nbv-calendar", {
                 body: {
+                    refresh: true,
                     season,
                     disciplineId,
                     disciplineLabel,
                 },
             });
-            if (error) throw error;
+            if (error) throw new Error(await getFunctionErrorMessage(error));
 
             const events = Array.isArray(data?.events) ? data.events : [];
+            const calendarFailures = (Array.isArray(data?.failedDisciplines) ? data.failedDisciplines : [])
+                .map((entry) => `${season} · Kalender: ${entry.message || "Abruf fehlgeschlagen"}`);
             const candidateEvents = events.filter((event) => String(event?.date || "") <= todayIso);
             const { tournaments, failed } = await loadTournamentBatch(candidateEvents, season, disciplineLabel);
 
-            return { season, tournaments, failed };
+            return { season, tournaments, failed: [...calendarFailures, ...failed] };
         }
 
         async function loadSingleTournament(sourceUrl, forceRefresh = false) {
@@ -1947,6 +1950,7 @@
                         });
                         failed.push(...bundle.failed);
                     } catch (error) {
+                        seasonBundles.push({ season: currentSeason, tournaments: [] });
                         failed.push(`${currentSeason}: ${error instanceof Error ? error.message : String(error)}`);
                     }
                 }
@@ -1954,7 +1958,9 @@
                 const loadedTournamentCount = getLoadedTournamentCount(seasonBundles);
 
                 if (!loadedTournamentCount) {
-                    document.getElementById("resultsWrap").innerHTML = `<div class="empty-state">Keine Turniere konnten geladen werden.<br>${escapeHtml(failed[0] || "Unbekannter Fehler")}</div>`;
+                    document.getElementById("resultsWrap").innerHTML = `<div class="empty-state">Keine Turniere konnten geladen werden.<br>${failed.length
+                        ? failed.map((message) => escapeHtml(message)).join("<br>")
+                        : "Für die gewählte Disziplin wurden in den drei Saisons keine Turniere bis zum heutigen Datum gefunden."}</div>`;
                     setStatus("");
                     return;
                 }
